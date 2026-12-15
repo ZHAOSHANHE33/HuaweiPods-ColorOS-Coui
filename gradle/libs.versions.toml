@@ -11,7 +11,7 @@ libxposedService = "101.0.0"
 libxposedApi102 = "102.0.0"
 libxposedService102 = "102.0.0"
 miuix = "0.9.2"
-navigation3 = "1.2.1"
+navigation3 = "1.1.2"
 coui = "0.0.1-alpha17"
 
 [plugins]

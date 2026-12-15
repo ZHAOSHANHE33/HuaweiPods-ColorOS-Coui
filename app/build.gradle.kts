@@ -142,8 +142,13 @@ dependencies {
     implementation(libs.miuix.blur)
     implementation(libs.miuix.navigation3.ui)
 
-    // COUI-Kit（ColorOS 17「凝光视效」）用于 A3 开盖底部弹窗
-    implementation(libs.coui)
+    // COUI-Kit（ColorOS 17「凝光视效」）用于 A3 开盖底部弹窗。
+    // miuix-navigation3-ui 0.9.2 已内置 androidx.navigation3 的 ui 类，与 COUI 传递引入的
+    // 官方 navigation3-ui 1.2.1 冲突（checkReleaseDuplicateClasses）；这里排除官方 nav3，
+    // 运行时沿用 miuix 内置版本。A3 弹窗不依赖 COUI 的 Nav3 转场 API。
+    implementation(libs.coui) {
+        exclude(group = "androidx.navigation3")
+    }
 
     // Navigation3
     implementation(libs.navigation3.runtime)
