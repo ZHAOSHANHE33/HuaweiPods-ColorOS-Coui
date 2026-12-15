@@ -1,0 +1,80 @@
+package moe.chenxy.huaweipods.config
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PodImageProviderAccessPolicyTest {
+    @Test
+    fun `only module and actual image scopes may open files`() {
+        listOf(
+            "io.github.artifical0.huaweipods.coloros",
+            "com.android.bluetooth",
+            "com.heytap.accessory",
+            "com.heytap.mydevices",
+        ).forEach { assertTrue(it, PodImageProviderAccessPolicy.mayOpenImage(it)) }
+
+        assertFalse(PodImageProviderAccessPolicy.mayOpenImage("com.milink.service"))
+        assertFalse(PodImageProviderAccessPolicy.mayOpenImage("com.xiaomi.bluetooth"))
+
+        assertFalse(PodImageProviderAccessPolicy.mayOpenImage("com.huawei.smartaudio"))
+        assertFalse(PodImageProviderAccessPolicy.mayOpenImage("com.example.thirdparty"))
+        assertFalse(PodImageProviderAccessPolicy.mayOpenImage(null))
+    }
+
+    @Test
+    fun `shared bluetooth uid may open images through an allowed package`() {
+        assertTrue(
+            PodImageProviderAccessPolicy.mayOpenImage(
+                listOf("com.example.shared", "com.android.bluetooth"),
+            ),
+        )
+        assertFalse(
+            PodImageProviderAccessPolicy.mayOpenImage(
+                listOf("com.example.one", "com.example.two"),
+            ),
+        )
+    }
+
+    @Test
+    fun `only trusted identity producers may submit an identity`() {
+        assertTrue(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("io.github.artifical0.huaweipods.coloros"))
+        assertTrue(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("com.android.bluetooth"))
+        assertFalse(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("com.huawei.smartaudio"))
+        assertFalse(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("com.heytap.mydevices"))
+        assertFalse(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("com.android.settings"))
+        assertFalse(PodImageProviderAccessPolicy.maySubmitOfficialImageIdentity("com.example.thirdparty"))
+    }
+
+    @Test
+    fun `presentation images allow launcher systemui and system uid while blocking untrusted apps`() {
+        listOf(
+            "com.android.launcher",
+            "com.android.systemui",
+            "com.coloros.assistantscreen",
+            "com.oplus.pantanal.ums",
+            "com.oplus.cardservice",
+            "com.heytap.quickapp",
+            "com.nearme.instant.platform",
+            "com.heytap.mydevices",
+        ).forEach { pkg ->
+            assertTrue(pkg, PodImageProviderAccessPolicy.mayOpenPresentationImage(listOf(pkg)))
+        }
+
+        assertTrue(
+            PodImageProviderAccessPolicy.mayOpenPresentationImage(
+                listOf("com.example.unknown"),
+                isSystemCaller = true,
+            ),
+        )
+        assertFalse(
+            PodImageProviderAccessPolicy.mayOpenPresentationImage(
+                listOf("com.example.thirdparty", null),
+                isSystemCaller = false,
+            ),
+        )
+        assertFalse(
+            PodImageProviderAccessPolicy.mayOpenPresentationImage(emptyList(), isSystemCaller = false),
+        )
+    }
+}

@@ -1,0 +1,510 @@
+package moe.chenxy.huaweipods.ui
+
+import android.bluetooth.BluetoothDevice
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import io.github.libxposed.service.XposedService
+import moe.chenxy.huaweipods.R
+import moe.chenxy.huaweipods.config.EarphonePref
+import moe.chenxy.huaweipods.config.PodImageResource
+import moe.chenxy.huaweipods.config.preferredImagePath
+import moe.chenxy.huaweipods.pods.HuaweiDeviceRoute
+import moe.chenxy.huaweipods.pods.NoiseControlMode
+import moe.chenxy.huaweipods.platform.RomFamily
+import moe.chenxy.huaweipods.platform.RomIntegrationPolicy
+import moe.chenxy.huaweipods.ui.dialogs.RestartScope
+import moe.chenxy.huaweipods.ui.dialogs.RestartScopeDialog
+import moe.chenxy.huaweipods.ui.dialogs.PodImageConfigDialog
+import moe.chenxy.huaweipods.ui.dialogs.processLegacyOfficialImagePromptGate
+import moe.chenxy.huaweipods.ui.pages.AboutPageActions
+import moe.chenxy.huaweipods.ui.pages.AboutTabPage
+import moe.chenxy.huaweipods.ui.pages.EarphonesTabPage
+import moe.chenxy.huaweipods.ui.pages.HomePage
+import moe.chenxy.huaweipods.ui.components.AppIcons
+import moe.chenxy.huaweipods.utils.miuiStrongToast.data.BatteryParams
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.extended.Months
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+
+@Composable
+internal fun MainTabsScaffold(
+    tabs: List<MainTab>,
+    selectedTab: MainTab,
+    onTabSelected: (MainTab) -> Unit,
+    floatingBottomBar: Boolean,
+    blurBottomBar: Boolean,
+    backdrop: LayerBackdrop?,
+    backgroundColor: Color,
+    overlayBottomBar: Boolean,
+    pageBottomContentPadding: Dp,
+    xposedService: XposedService?,
+    bluetoothServiceResponsive: ModuleHealth,
+    bluetoothEnabled: Boolean,
+    bondedDeviceCount: Int,
+    onBluetoothStatusClick: () -> Unit,
+    onPairedBluetoothClick: () -> Unit,
+    showEarphoneDetail: Boolean,
+    mainTitle: String,
+    displayTitle: String,
+    displayBattery: BatteryParams,
+    displayAnc: NoiseControlMode,
+    onAncModeChange: (NoiseControlMode) -> Unit,
+    huaweiAncLevel: Int,
+    onHuaweiAncLevelChange: (Int) -> Unit,
+    earphonePrefs: List<EarphonePref>,
+    deviceRoute: HuaweiDeviceRoute,
+    connectedDeviceAddress: String,
+    connectingDeviceAddress: String?,
+    showConnectErrorDialog: Boolean,
+    onDeviceSelected: (BluetoothDevice, HuaweiDeviceRoute) -> Unit,
+    onConnectedDeviceClick: () -> Unit,
+    onDismissConnectError: () -> Unit,
+    aboutActions: AboutPageActions,
+    onOpenDocumentation: () -> Unit,
+    onOpenSponsor: () -> Unit,
+    showRestartScopeDialog: Boolean,
+    restartingScopes: Boolean,
+    onShowRestartScopeDialog: () -> Unit,
+    onDismissRestartScopeDialog: () -> Unit,
+    onRestartScopes: (List<String>) -> Unit,
+    onBackToDevicePicker: () -> Unit,
+    onOpenSystemHeadsetSettings: () -> Unit,
+    onSavePodImages: (String, String, Map<PodImageResource, Uri?>, Set<PodImageResource>) -> Unit,
+) {
+    val pagerState = rememberPagerState(
+        initialPage = selectedTab.ordinal,
+        pageCount = { tabs.size },
+    )
+    val coroutineScope = rememberCoroutineScope()
+    val mainPagerState = remember(pagerState, coroutineScope) {
+        MainTabsPagerState(pagerState, coroutineScope)
+    }
+    val isLandscapeDetail = selectedTab == MainTab.Earphones &&
+            showEarphoneDetail &&
+            LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val currentEarphonePref = earphonePrefs.firstOrNull {
+        it.address.equals(connectedDeviceAddress, ignoreCase = true)
+    }
+    var showPodImageDialog by remember { mutableStateOf(false) }
+    var autoOpenOfficialOptions by remember { mutableStateOf(false) }
+
+    fun openPodImageDialogManually() {
+        autoOpenOfficialOptions = false
+        showPodImageDialog = true
+    }
+
+    fun dismissPodImageDialog() {
+        autoOpenOfficialOptions = false
+        showPodImageDialog = false
+    }
+
+    LaunchedEffect(
+        showEarphoneDetail,
+        deviceRoute,
+        connectedDeviceAddress,
+        currentEarphonePref?.boxImagePath,
+        currentEarphonePref?.cloudBoxImagePath,
+    ) {
+        if (
+            processLegacyOfficialImagePromptGate.claimIfEligible(
+                detailVisible = showEarphoneDetail,
+                deviceRoute = deviceRoute,
+                connectedAddress = connectedDeviceAddress,
+                manualBoxImagePath = currentEarphonePref?.boxImagePath,
+                cloudBoxImagePath = currentEarphonePref?.cloudBoxImagePath,
+            )
+        ) {
+            autoOpenOfficialOptions = true
+            showPodImageDialog = true
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        val targetPage = selectedTab.ordinal
+        if (mainPagerState.selectedPage != targetPage) {
+            mainPagerState.animateToPage(targetPage)
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        mainPagerState.syncPage()
+    }
+
+    LaunchedEffect(mainPagerState.selectedPage, tabs) {
+        val page = mainPagerState.selectedPage
+        if (page in tabs.indices && selectedTab != tabs[page]) {
+            onTabSelected(tabs[page])
+        }
+    }
+
+    Scaffold(
+        bottomBar = {
+            MainBottomNavigation(
+                tabs = tabs,
+                selectedTab = tabs.getOrElse(mainPagerState.selectedPage) { selectedTab },
+                floating = floatingBottomBar,
+                blur = blurBottomBar,
+                backdrop = backdrop,
+                onTabClick = {
+                    mainPagerState.animateToPage(it.ordinal)
+                    onTabSelected(it)
+                },
+            )
+        }
+    ) { padding ->
+        val contentPadding = if (overlayBottomBar) PaddingValues(0.dp) else PaddingValues(bottom = padding.calculateBottomPadding())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundColor)
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .padding(contentPadding),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+                key = { page -> tabs[page] },
+            ) { page ->
+                when (tabs[page]) {
+                    MainTab.Module -> ModuleTabPage(
+                        xposedService = xposedService,
+                        bluetoothServiceResponsive = bluetoothServiceResponsive,
+                        bluetoothEnabled = bluetoothEnabled,
+                        bondedDeviceCount = bondedDeviceCount,
+                        onBluetoothStatusClick = onBluetoothStatusClick,
+                        onPairedBluetoothClick = onPairedBluetoothClick,
+                        pageBottomContentPadding = pageBottomContentPadding,
+                        restartingScopes = restartingScopes,
+                        onOpenDocumentation = onOpenDocumentation,
+                        onOpenSponsor = onOpenSponsor,
+                        onShowRestartScopeDialog = onShowRestartScopeDialog,
+                    )
+
+                    MainTab.Earphones -> EarphonesTabShell(
+                        isLandscapeDetail = isLandscapeDetail,
+                        showEarphoneDetail = showEarphoneDetail,
+                        mainTitle = mainTitle,
+                        displayTitle = displayTitle,
+                        displayBattery = displayBattery,
+                        displayAnc = displayAnc,
+                        onAncModeChange = onAncModeChange,
+                        huaweiAncLevel = huaweiAncLevel,
+                        onHuaweiAncLevelChange = onHuaweiAncLevelChange,
+                        boxImagePath = currentEarphonePref?.preferredImagePath(PodImageResource.BOX),
+                        connectedDeviceAddress = connectedDeviceAddress,
+                        connectingDeviceAddress = connectingDeviceAddress,
+                        showConnectErrorDialog = showConnectErrorDialog,
+                        pageBottomContentPadding = pageBottomContentPadding,
+                        onDeviceSelected = onDeviceSelected,
+                        onConnectedDeviceClick = onConnectedDeviceClick,
+                        onDismissConnectError = onDismissConnectError,
+                        onBackToDevicePicker = onBackToDevicePicker,
+                        onOpenPodImageConfig = ::openPodImageDialogManually,
+                        onOpenSystemHeadsetSettings = onOpenSystemHeadsetSettings,
+                    )
+
+                    MainTab.About -> AboutTabPage(
+                        actions = aboutActions,
+                        pageBottomContentPadding = pageBottomContentPadding,
+                    )
+                }
+            }
+
+            if (isLandscapeDetail) {
+                LandscapeDetailActions(
+                    onBackToDevicePicker = onBackToDevicePicker,
+                    onOpenPodImageConfig = ::openPodImageDialogManually,
+                    onOpenSystemHeadsetSettings = onOpenSystemHeadsetSettings,
+                )
+            }
+        }
+
+        RestartScopeDialog(
+            show = showRestartScopeDialog,
+            restarting = restartingScopes,
+            scopes = remember { restartScopeOptionsForCurrentRom() },
+            onDismissRequest = { if (!restartingScopes) onDismissRestartScopeDialog() },
+            onConfirm = onRestartScopes,
+        )
+
+        PodImageConfigDialog(
+            show = showPodImageDialog,
+            earphones = earphonePrefs,
+            currentAddress = connectedDeviceAddress,
+            currentName = displayTitle,
+            deviceRoute = deviceRoute,
+            autoOpenOfficialOptions = autoOpenOfficialOptions,
+            onDismissRequest = ::dismissPodImageDialog,
+            onSave = { address, name, images, clearedImages ->
+                onSavePodImages(address, name, images, clearedImages)
+                dismissPodImageDialog()
+            },
+        )
+
+    }
+}
+
+@Composable
+private fun ModuleTabPage(
+    xposedService: XposedService?,
+    bluetoothServiceResponsive: ModuleHealth,
+    bluetoothEnabled: Boolean,
+    bondedDeviceCount: Int,
+    onBluetoothStatusClick: () -> Unit,
+    onPairedBluetoothClick: () -> Unit,
+    pageBottomContentPadding: Dp,
+    restartingScopes: Boolean,
+    onOpenDocumentation: () -> Unit,
+    onOpenSponsor: () -> Unit,
+    onShowRestartScopeDialog: () -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = stringResource(R.string.app_name),
+                largeTitle = stringResource(R.string.app_name),
+                scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = onOpenDocumentation) {
+                        Icon(
+                            imageVector = AppIcons.Documentation,
+                            contentDescription = stringResource(R.string.documentation_title),
+                            modifier = Modifier.size(26.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    IconButton(onClick = onOpenSponsor) {
+                        Icon(
+                            imageVector = AppIcons.Support,
+                            contentDescription = stringResource(R.string.sponsor_title),
+                            modifier = Modifier.size(26.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (!restartingScopes) onShowRestartScopeDialog()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = stringResource(R.string.restart_scope_title),
+                        )
+                    }
+                },
+            )
+        },
+    ) { pagePadding ->
+        HomePage(
+            modifier = Modifier
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            xposedService = xposedService,
+            bluetoothServiceResponsive = bluetoothServiceResponsive,
+            bluetoothEnabled = bluetoothEnabled,
+            bondedDeviceCount = bondedDeviceCount,
+            onBluetoothStatusClick = onBluetoothStatusClick,
+            onPairedBluetoothClick = onPairedBluetoothClick,
+            contentPadding = pagePadding,
+            bottomContentPadding = pageBottomContentPadding,
+        )
+    }
+}
+
+@Composable
+private fun EarphonesTabShell(
+    isLandscapeDetail: Boolean,
+    showEarphoneDetail: Boolean,
+    mainTitle: String,
+    displayTitle: String,
+    displayBattery: BatteryParams,
+    displayAnc: NoiseControlMode,
+    onAncModeChange: (NoiseControlMode) -> Unit,
+    huaweiAncLevel: Int,
+    onHuaweiAncLevelChange: (Int) -> Unit,
+    boxImagePath: String?,
+    connectedDeviceAddress: String,
+    connectingDeviceAddress: String?,
+    showConnectErrorDialog: Boolean,
+    pageBottomContentPadding: Dp,
+    onDeviceSelected: (BluetoothDevice, HuaweiDeviceRoute) -> Unit,
+    onConnectedDeviceClick: () -> Unit,
+    onDismissConnectError: () -> Unit,
+    onBackToDevicePicker: () -> Unit,
+    onOpenPodImageConfig: () -> Unit,
+    onOpenSystemHeadsetSettings: () -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    Scaffold(
+        topBar = {
+            if (!isLandscapeDetail) {
+                TopAppBar(
+                    title = mainTitle.ifEmpty { stringResource(R.string.pod_info) },
+                    largeTitle = mainTitle.ifEmpty { stringResource(R.string.pod_info) },
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        if (showEarphoneDetail) {
+                            IconButton(onClick = onBackToDevicePicker) {
+                                Icon(
+                                    imageVector = MiuixIcons.Back,
+                                    contentDescription = stringResource(R.string.back),
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (showEarphoneDetail) {
+                            EarphoneDetailActions(
+                                onOpenPodImageConfig = onOpenPodImageConfig,
+                                onOpenSystemHeadsetSettings = onOpenSystemHeadsetSettings,
+                            )
+                        }
+                    },
+                )
+            }
+        },
+    ) { pagePadding ->
+        EarphonesTabPage(
+            showEarphoneDetail = showEarphoneDetail,
+            displayTitle = displayTitle,
+            displayBattery = displayBattery,
+            displayAnc = displayAnc,
+            onAncModeChange = onAncModeChange,
+            huaweiAncLevel = huaweiAncLevel,
+            onHuaweiAncLevelChange = onHuaweiAncLevelChange,
+            boxImagePath = boxImagePath,
+            connectedDeviceAddress = connectedDeviceAddress,
+            connectingDeviceAddress = connectingDeviceAddress,
+            showConnectErrorDialog = showConnectErrorDialog,
+            contentPadding = pagePadding,
+            pageBottomContentPadding = pageBottomContentPadding,
+            nestedScrollConnection = scrollBehavior.nestedScrollConnection,
+            onDeviceSelected = onDeviceSelected,
+            onConnectedDeviceClick = onConnectedDeviceClick,
+            onDismissConnectError = onDismissConnectError,
+        )
+    }
+}
+
+@Composable
+private fun LandscapeDetailActions(
+    onBackToDevicePicker: () -> Unit,
+    onOpenPodImageConfig: () -> Unit,
+    onOpenSystemHeadsetSettings: () -> Unit,
+) {
+    IconButton(
+        modifier = Modifier
+            .padding(top = 8.dp, start = 8.dp)
+            .zIndex(1f),
+        onClick = onBackToDevicePicker,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Back,
+            contentDescription = stringResource(R.string.back),
+        )
+    }
+    Box(Modifier.fillMaxSize()) {
+        IconButton(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 56.dp)
+                .zIndex(1f),
+            onClick = onOpenPodImageConfig,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Edit,
+                contentDescription = stringResource(R.string.custom_pod_images),
+            )
+        }
+        IconButton(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 8.dp)
+                .zIndex(1f),
+            onClick = onOpenSystemHeadsetSettings,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Settings,
+                contentDescription = stringResource(R.string.click_action_system_settings),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EarphoneDetailActions(
+    onOpenPodImageConfig: () -> Unit,
+    onOpenSystemHeadsetSettings: () -> Unit,
+) {
+    IconButton(onClick = onOpenPodImageConfig) {
+        Icon(
+            imageVector = MiuixIcons.Edit,
+            modifier = Modifier.size(23.dp),
+            contentDescription = stringResource(R.string.custom_pod_images),
+        )
+    }
+    IconButton(onClick = onOpenSystemHeadsetSettings) {
+        Icon(
+            imageVector = MiuixIcons.Settings,
+            contentDescription = stringResource(R.string.click_action_system_settings),
+        )
+    }
+}
+
+private val commonRestartScopeOptions = listOf(
+    RestartScope("com.android.bluetooth", R.string.restart_scope_bluetooth_service),
+    RestartScope("com.huawei.smartaudio", R.string.restart_scope_smart_audio),
+)
+
+private fun restartScopeOptionsForCurrentRom(): List<RestartScope> =
+    commonRestartScopeOptions + when (
+        RomIntegrationPolicy.detect(Build.MANUFACTURER, Build.BRAND)
+    ) {
+        RomFamily.COLOR_OS -> listOf(
+            RestartScope("com.heytap.mydevices", R.string.restart_scope_my_devices),
+            RestartScope("com.heytap.accessory", R.string.restart_scope_quick_connect),
+            RestartScope("com.oplus.wirelesssettings", R.string.restart_scope_wireless_settings),
+    RestartScope("com.android.settings", R.string.restart_scope_android_settings),
+        )
+        RomFamily.GENERIC_ANDROID -> emptyList()
+    }

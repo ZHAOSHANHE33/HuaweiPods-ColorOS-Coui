@@ -1,0 +1,42 @@
+*.iml
+.gradle
+.kotlin/
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+/capture_extracted/
+/huaweipods-capture-*.zip
+/tmp/
+.externalNativeBuild
+.cxx
+local.properties
+
+# Local release signing material
+*.jks
+*.keystore
+*.p12
+# 固定 debug keystore（仅用于自编译版本签名一致，允许入库）
+!app/debug.keystore
+
+# Ignore tmp file for yuki hook api
+resources/META-INF/yukihookapi_init
+opencode.json
+/.idea
+/.qoder
+
+# VitePress website
+/node_modules/
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/
+/.wrangler/
+/.dev.vars
+
+# Local recon artifacts (firmware dumps, APK pulls, reports)
+/.local/

@@ -1,0 +1,283 @@
+package moe.chenxy.huaweipods.ui.pages
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import android.os.Build
+import moe.chenxy.huaweipods.R
+import moe.chenxy.huaweipods.config.ConfigManager
+import moe.chenxy.huaweipods.l2hc.L2hcConstants
+import moe.chenxy.huaweipods.platform.RomFamily
+import moe.chenxy.huaweipods.platform.RomIntegrationPolicy
+import moe.chenxy.huaweipods.platform.openColorOsBackgroundSettings
+import moe.chenxy.huaweipods.ui.AppLocale
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun SettingsPage(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    desktopIconHidden: MutableState<Boolean> = mutableStateOf(false),
+    onDesktopIconHiddenChange: (Boolean) -> Unit = {},
+    checkUpdatesOnLaunch: MutableState<Boolean> = mutableStateOf(true),
+    onCheckUpdatesOnLaunchChange: (Boolean) -> Unit = {},
+    logLevel: MutableState<Int> = mutableStateOf(ConfigManager.LOG_LEVEL_BASIC),
+    onLogLevelChange: (Int) -> Unit = {},
+    persistentNotificationEnabled: MutableState<Boolean> = mutableStateOf(true),
+    onPersistentNotificationEnabledChange: (Boolean) -> Unit = {},
+    colorOsLiveAlertEnabled: MutableState<Boolean> = mutableStateOf(true),
+    onColorOsLiveAlertEnabledChange: (Boolean) -> Unit = {},
+    lockscreenNotificationEnabled: MutableState<Boolean> = mutableStateOf(true),
+    onLockscreenNotificationEnabledChange: (Boolean) -> Unit = {},
+    lowBatteryReminderEnabled: MutableState<Boolean> = mutableStateOf(true),
+    onLowBatteryReminderEnabledChange: (Boolean) -> Unit = {},
+    multiBatteryDtoEnabled: MutableState<Boolean> = mutableStateOf(false),
+    onMultiBatteryDtoEnabledChange: (Boolean) -> Unit = {},
+    onPreviewLowBatteryReminder: () -> Unit = {},
+    appLanguage: MutableState<Int> = mutableStateOf(AppLocale.SYSTEM),
+    onAppLanguageChange: (Int) -> Unit = {},
+    bottomPopupEnabled: MutableState<Boolean> = mutableStateOf(false),
+    onBottomPopupEnabledChange: (Boolean) -> Unit = {},
+    notificationClickAction: MutableState<Int> = mutableStateOf(ConfigManager.NOTIFICATION_CLICK_MODULE_POPUP),
+    onNotificationClickActionChange: (Int) -> Unit = {},
+    moreClickAction: MutableState<Int> = mutableStateOf(ConfigManager.MORE_CLICK_MODULE),
+    onMoreClickActionChange: (Int) -> Unit = {},
+    l2hcEnabled: MutableState<Boolean> = mutableStateOf(true),
+    onL2hcEnabledChange: (Boolean) -> Unit = {},
+    l2hcBitrateKbps: MutableState<Int> = mutableStateOf(L2hcConstants.BITRATE_ADAPTIVE),
+    onL2hcBitrateKbpsChange: (Int) -> Unit = {},
+    l2hcSampleRate96k: MutableState<Boolean> = mutableStateOf(false),
+    onL2hcSampleRate96kChange: (Boolean) -> Unit = {},
+    onOpenTheme: () -> Unit = {},
+    onOpenColorOsLiveAlertSettings: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val languageOptions = listOf(
+        stringResource(R.string.language_system),
+        stringResource(R.string.language_chinese),
+        stringResource(R.string.language_english),
+    )
+    val logLevelValues = listOf(ConfigManager.LOG_LEVEL_OFF, ConfigManager.LOG_LEVEL_BASIC, ConfigManager.LOG_LEVEL_DEBUG)
+    val logLevelOptions = listOf(
+        stringResource(R.string.log_level_off),
+        stringResource(R.string.log_level_basic),
+        stringResource(R.string.log_level_debug),
+    )
+    val notificationClickActionValues = listOf(
+        ConfigManager.NOTIFICATION_CLICK_MODULE_POPUP,
+        ConfigManager.NOTIFICATION_CLICK_SMART_AUDIO,
+        ConfigManager.NOTIFICATION_CLICK_SYSTEM_SETTINGS,
+    )
+    val notificationClickActionOptions = listOf(
+        stringResource(R.string.notification_click_module_popup),
+        stringResource(R.string.click_action_smart_audio),
+        stringResource(R.string.click_action_system_settings),
+    )
+    val moreClickActionValues = listOf(
+        ConfigManager.MORE_CLICK_MODULE,
+        ConfigManager.MORE_CLICK_SMART_AUDIO,
+        ConfigManager.MORE_CLICK_SYSTEM_SETTINGS,
+    )
+    val moreClickActionOptions = listOf(
+        stringResource(R.string.click_action_module),
+        stringResource(R.string.click_action_smart_audio),
+        stringResource(R.string.click_action_system_settings),
+    )
+    val l2hcBitrateValues = listOf(
+        L2hcConstants.BITRATE_ADAPTIVE,
+        L2hcConstants.BITRATE_320,
+        L2hcConstants.BITRATE_640,
+        L2hcConstants.BITRATE_960,
+    )
+    val l2hcBitrateOptions = listOf(
+        stringResource(R.string.l2hc_bitrate_adaptive),
+        stringResource(R.string.l2hc_bitrate_320),
+        stringResource(R.string.l2hc_bitrate_640),
+        stringResource(R.string.l2hc_bitrate_960),
+    )
+    val l2hcSampleRateOptions = listOf(
+        stringResource(R.string.l2hc_sample_rate_48k),
+        stringResource(R.string.l2hc_sample_rate_96k),
+    )
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = contentPadding.calculateTopPadding() + 12.dp,
+            bottom = contentPadding.calculateBottomPadding() + 12.dp,
+            start = 12.dp,
+            end = 12.dp
+        ),
+    ) {
+        item {
+            Card {
+                BasicComponent(
+                    title = stringResource(R.string.theme_title),
+                    summary = stringResource(R.string.theme_color_summary),
+                    endActions = {
+                        Icon(
+                            imageVector = MiuixIcons.ChevronForward,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        )
+                    },
+                    onClick = onOpenTheme,
+                )
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.padding(top = 12.dp)) {
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.language),
+                    summary = stringResource(R.string.language_summary),
+                    items = languageOptions,
+                    selectedIndex = appLanguage.value.coerceIn(languageOptions.indices),
+                    onSelectedIndexChange = { onAppLanguageChange(it) }
+                )
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.log_level),
+                    summary = stringResource(R.string.log_level_summary),
+                    items = logLevelOptions,
+                    selectedIndex = logLevelValues.indexOf(logLevel.value).coerceAtLeast(0),
+                    onSelectedIndexChange = { onLogLevelChange(logLevelValues[it]) }
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.hide_desktop_icon),
+                    summary = stringResource(R.string.hide_desktop_icon_summary),
+                    checked = desktopIconHidden.value,
+                    onCheckedChange = { onDesktopIconHiddenChange(it) }
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.check_updates_on_launch),
+                    summary = stringResource(R.string.check_updates_on_launch_summary),
+                    checked = checkUpdatesOnLaunch.value,
+                    onCheckedChange = { onCheckUpdatesOnLaunchChange(it) },
+                )
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.padding(top = 12.dp)) {
+                SwitchPreference(
+                    title = stringResource(R.string.persistent_notification),
+                    summary = stringResource(R.string.persistent_notification_summary),
+                    checked = persistentNotificationEnabled.value,
+                    onCheckedChange = onPersistentNotificationEnabledChange,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.lockscreen_notification),
+                    summary = stringResource(R.string.lockscreen_notification_summary),
+                    checked = lockscreenNotificationEnabled.value,
+                    onCheckedChange = onLockscreenNotificationEnabledChange,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.low_battery_reminder),
+                    summary = stringResource(R.string.low_battery_reminder_summary),
+                    checked = lowBatteryReminderEnabled.value,
+                    onCheckedChange = onLowBatteryReminderEnabledChange,
+                )
+                if (lowBatteryReminderEnabled.value) {
+                    BasicComponent(
+                        title = stringResource(R.string.low_battery_reminder_preview),
+                        summary = stringResource(R.string.low_battery_reminder_preview_summary),
+                        onClick = onPreviewLowBatteryReminder,
+                    )
+                }
+                if (
+                    Build.VERSION.SDK_INT >= 36 &&
+                    RomIntegrationPolicy.detect(Build.MANUFACTURER, Build.BRAND) ==
+                    RomFamily.COLOR_OS
+                ) {
+                    SwitchPreference(
+                        title = stringResource(R.string.coloros_live_alert_enabled),
+                        summary = stringResource(R.string.coloros_live_alert_enabled_summary),
+                        checked = colorOsLiveAlertEnabled.value,
+                        onCheckedChange = onColorOsLiveAlertEnabledChange,
+                    )
+                    BasicComponent(
+                        title = stringResource(R.string.coloros_live_alert_settings),
+                        summary = stringResource(R.string.coloros_live_alert_settings_summary),
+                        onClick = onOpenColorOsLiveAlertSettings,
+                    )
+                    BasicComponent(
+                        title = stringResource(R.string.coloros_background_settings),
+                        summary = stringResource(R.string.coloros_background_settings_summary),
+                        onClick = { openColorOsBackgroundSettings(context) },
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.coloros_multi_battery_dto),
+                        summary = stringResource(R.string.coloros_multi_battery_dto_summary),
+                        checked = multiBatteryDtoEnabled.value,
+                        onCheckedChange = onMultiBatteryDtoEnabledChange,
+                    )
+                }
+                SwitchPreference(
+                    title = stringResource(R.string.bottom_popup),
+                    summary = stringResource(R.string.bottom_popup_summary),
+                    checked = bottomPopupEnabled.value,
+                    onCheckedChange = onBottomPopupEnabledChange,
+                )
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.notification_click_action),
+                    summary = stringResource(R.string.notification_click_action_summary),
+                    items = notificationClickActionOptions,
+                    selectedIndex = notificationClickActionValues.indexOf(notificationClickAction.value).coerceAtLeast(0),
+                    onSelectedIndexChange = { onNotificationClickActionChange(notificationClickActionValues[it]) }
+                )
+                if (notificationClickAction.value == ConfigManager.NOTIFICATION_CLICK_MODULE_POPUP) {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.more_click_action),
+                        summary = stringResource(R.string.more_click_action_summary),
+                        items = moreClickActionOptions,
+                        selectedIndex = moreClickActionValues.indexOf(moreClickAction.value).coerceAtLeast(0),
+                        onSelectedIndexChange = { onMoreClickActionChange(moreClickActionValues[it]) }
+                    )
+                }
+
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.padding(top = 12.dp)) {
+                SwitchPreference(
+                    title = stringResource(R.string.l2hc_enabled),
+                    summary = stringResource(R.string.l2hc_enabled_summary),
+                    checked = l2hcEnabled.value,
+                    onCheckedChange = onL2hcEnabledChange,
+                )
+                if (l2hcEnabled.value) {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.l2hc_bitrate),
+                        summary = stringResource(R.string.l2hc_bitrate_summary),
+                        items = l2hcBitrateOptions,
+                        selectedIndex = l2hcBitrateValues.indexOf(l2hcBitrateKbps.value).coerceAtLeast(0),
+                        onSelectedIndexChange = { onL2hcBitrateKbpsChange(l2hcBitrateValues[it]) }
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.l2hc_sample_rate),
+                        summary = stringResource(R.string.l2hc_sample_rate_summary),
+                        items = l2hcSampleRateOptions,
+                        selectedIndex = if (l2hcSampleRate96k.value) 1 else 0,
+                        onSelectedIndexChange = { onL2hcSampleRate96kChange(it == 1) }
+                    )
+                }
+            }
+        }
+    }
+}
