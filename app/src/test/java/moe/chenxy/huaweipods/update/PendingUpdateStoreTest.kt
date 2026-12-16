@@ -9,7 +9,7 @@ class PendingUpdateStoreTest {
         tag = "10-1.4.3",
         versionCode = 10L,
         versionName = "1.4.3",
-        releaseUrl = "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/10-1.4.3",
+        releaseUrl = "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/10-1.4.3",
         changelog = "Update notes",
     )
 
@@ -65,7 +65,7 @@ class PendingUpdateStoreTest {
     @Test
     fun `preserves trusted apk url and drops untrusted apk url`() {
         val trustedApk =
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/10-1.4.3/HuaweiPods-ColorOS-1.4.3-release.apk"
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/10-1.4.3/HuaweiPods-ColorOS-1.4.3-release.apk"
         val restoredTrusted = restorePendingUpdate(
             valid.copy(
                 apkDownloadUrl = trustedApk,

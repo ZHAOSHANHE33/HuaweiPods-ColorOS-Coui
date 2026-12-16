@@ -47,7 +47,7 @@ class GitHubReleaseCheckerTest {
             """
             {
               "tag_name": "4-1.2.0",
-              "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+              "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
               "body": "Battery fixes and model integration",
               "ignored": true
             }
@@ -60,7 +60,7 @@ class GitHubReleaseCheckerTest {
                 tag = "4-1.2.0",
                 versionCode = 4L,
                 versionName = "1.2.0",
-                releaseUrl = "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+                releaseUrl = "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
                 changelog = "Battery fixes and model integration",
             ),
             result.getOrNull(),
@@ -71,41 +71,41 @@ class GitHubReleaseCheckerTest {
     fun `accepts only HTTPS release pages from the HuaweiPods GitHub repository`() {
         assertTrue(
             GitHubReleaseChecker.isTrustedReleaseUrl(
-                "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+                "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
             ),
         )
 
         listOf(
-            "http://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
-            "https://github.com.evil.example/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+            "http://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
+            "https://github.com.evil.example/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
             "https://github.com/other/HuaweiPods/releases/tag/4-1.2.0",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/issues",
-            "https://user@github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
-            "https://github.com:444/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/issues",
+            "https://user@github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
+            "https://github.com:444/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
         ).forEach { url ->
             assertFalse(url, GitHubReleaseChecker.isTrustedReleaseUrl(url))
         }
     }
 
     @Test
-    fun `still trusts release pages under the previous account name`() {
-        assertTrue(
-            GitHubReleaseChecker.isTrustedReleaseUrl(
-                "https://github.com/Artifical0/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
-            ),
-        )
-        assertEquals(
-            "6-1.3.1",
-            GitHubReleaseChecker.parseLatestReleaseRedirect(
-                "https://github.com/Artifical0/HuaweiPods-ColorOS/releases/tag/6-1.3.1",
-            ).getOrNull()?.tag,
-        )
+    fun `rejects release pages from the upstream repositories`() {
+        listOf(
+            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+            "https://github.com/Artifical0/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+            "https://github.com/Nshpiter/HuaweiPods/releases/tag/4-1.2.0",
+        ).forEach { url ->
+            assertFalse(url, GitHubReleaseChecker.isTrustedReleaseUrl(url))
+            assertTrue(
+                url,
+                GitHubReleaseChecker.parseLatestReleaseRedirect(url).isFailure,
+            )
+        }
     }
 
     @Test
     fun `parses trusted latest release redirect without release notes`() {
         val result = GitHubReleaseChecker.parseLatestReleaseRedirect(
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1",
         )
 
         assertEquals(
@@ -113,7 +113,7 @@ class GitHubReleaseCheckerTest {
                 tag = "6-1.3.1",
                 versionCode = 6L,
                 versionName = "1.3.1",
-                releaseUrl = "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1",
+                releaseUrl = "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1",
                 changelog = "",
             ),
             result.getOrNull(),
@@ -124,12 +124,12 @@ class GitHubReleaseCheckerTest {
     fun `rejects malformed or untrusted latest release redirects`() {
         listOf(
             "https://github.com/other/HuaweiPods/releases/tag/6-1.3.1",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/latest",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/v1.3.1",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1/extra",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1?download=1",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1%20",
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/6-1.3.1%09",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/latest",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/v1.3.1",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1/extra",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1?download=1",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1%20",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/6-1.3.1%09",
         ).forEach { location ->
             assertTrue(location, GitHubReleaseChecker.parseLatestReleaseRedirect(location).isFailure)
         }
@@ -157,7 +157,7 @@ class GitHubReleaseCheckerTest {
             """
             {
               "tag_name": "4-1.2.0",
-              "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/4-1.2.0",
+              "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/4-1.2.0",
               "body": "$longReleaseNotes"
             }
             """.trimIndent(),
@@ -176,24 +176,24 @@ class GitHubReleaseCheckerTest {
             """
             {
               "tag_name": "32-1.9.4.1-rc2",
-              "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/32-1.9.4.1-rc2",
+              "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/32-1.9.4.1-rc2",
               "prerelease": true,
               "published_at": "2026-12-14T07:50:00Z",
               "body": "L2HC update",
               "assets": [
                 {
                   "name": "SHA256SUMS.txt",
-                  "browser_download_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/32-1.9.4.1-rc2/SHA256SUMS.txt",
+                  "browser_download_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/32-1.9.4.1-rc2/SHA256SUMS.txt",
                   "size": 120
                 },
                 {
                   "name": "HuaweiPods-ColorOS-1.9.4.1-rc2-debug.apk",
-                  "browser_download_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-debug.apk",
+                  "browser_download_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-debug.apk",
                   "size": 1000
                 },
                 {
                   "name": "HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
-                  "browser_download_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
+                  "browser_download_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
                   "size": 12345678
                 },
                 {
@@ -208,7 +208,7 @@ class GitHubReleaseCheckerTest {
 
         val release = result.getOrThrow()
         assertEquals(
-            "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
+            "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
             release.apkDownloadUrl,
         )
         assertEquals("HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk", release.apkAssetName)
@@ -224,20 +224,20 @@ class GitHubReleaseCheckerTest {
             [
               {
                 "tag_name": "33-1.9.5.0-draft",
-                "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/33-1.9.5.0-draft",
+                "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/33-1.9.5.0-draft",
                 "draft": true,
                 "body": "should be skipped"
               },
               {
                 "tag_name": "30-1.9.4.0",
-                "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/30-1.9.4.0",
+                "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/30-1.9.4.0",
                 "prerelease": false,
                 "published_at": "2026-11-26T09:32:34Z",
                 "body": "Stable"
               },
               {
                 "tag_name": "32-1.9.4.1-rc2",
-                "html_url": "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/tag/32-1.9.4.1-rc2",
+                "html_url": "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/tag/32-1.9.4.1-rc2",
                 "prerelease": true,
                 "published_at": "2026-12-14T07:50:00Z",
                 "body": "L2HC"
@@ -256,7 +256,7 @@ class GitHubReleaseCheckerTest {
     fun `validates trusted APK download and redirect URLs`() {
         assertTrue(
             GitHubReleaseChecker.isTrustedApkDownloadUrl(
-                "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
+                "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/32-1.9.4.1-rc2/HuaweiPods-ColorOS-1.9.4.1-rc2-release.apk",
             ),
         )
         assertFalse(

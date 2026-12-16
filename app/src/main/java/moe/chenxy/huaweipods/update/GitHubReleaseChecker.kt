@@ -41,25 +41,23 @@ internal data class ReleaseTag(
 )
 
 object GitHubReleaseChecker {
+    // 自更新检查指向 COUI 改造版自己的仓库；上游 ByteJuno / Artifical0 的发布不再作为更新源。
     const val LATEST_RELEASE_API =
-        "https://api.github.com/repos/ByteJuno/HuaweiPods-ColorOS/releases/latest"
+        "https://api.github.com/repos/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/latest"
     const val RELEASES_LIST_API =
-        "https://api.github.com/repos/ByteJuno/HuaweiPods-ColorOS/releases?per_page=20"
+        "https://api.github.com/repos/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases?per_page=20"
     const val LATEST_RELEASE_PAGE =
-        "https://github.com/ByteJuno/HuaweiPods-ColorOS/releases/latest"
+        "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/latest"
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
     private const val MAX_RESPONSE_CHARS = 1_048_576
     internal const val MAX_CHANGELOG_CHARS = 32_768
-    // 2026-10 账号由 Artifical0 改名为 ByteJuno；旧路径仍可能出现在缓存的待更新记录里。
     private val RELEASE_PATH_PREFIXES = listOf(
-        "/ByteJuno/HuaweiPods-ColorOS/releases/",
-        "/Artifical0/HuaweiPods-ColorOS/releases/",
+        "/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/",
     )
     private val RELEASE_DOWNLOAD_PATH_PREFIXES = listOf(
-        "/ByteJuno/HuaweiPods-ColorOS/releases/download/",
-        "/Artifical0/HuaweiPods-ColorOS/releases/download/",
+        "/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases/download/",
     )
     private val TRUSTED_APK_REDIRECT_HOSTS = setOf(
         "github.com",

@@ -2,130 +2,119 @@
 
 <img src="docs/public/huaweipods-logo.png" width="120" height="120" alt="HuaweiPods Icon"/>
 
-# HuaweiPods ColorOS
+# HuaweiPods ColorOS · COUI Edition
 
-**An LSPosed module that brings Huawei earphones into ColorOS system UI**
+**An LSPosed module that brings Huawei earphones into ColorOS system UI — COUI (ColorOS 17 "Liquid Glass") fork**
 
 [![Android 15+](https://img.shields.io/badge/Android-15%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://www.android.com/)
-[![ColorOS](https://img.shields.io/badge/ROM-ColorOS-1BA784?style=flat-square)](https://www.coloros.com/)
+[![ColorOS](https://img.shields.io/badge/ROM-ColorOS%2016%2F17-1BA784?style=flat-square)](https://www.coloros.com/)
 [![LSPosed](https://img.shields.io/badge/Framework-LSPosed-6F42C1?style=flat-square)](https://github.com/LSPosed/LSPosed)
-[![License](https://img.shields.io/github/license/ByteJuno/HuaweiPods-ColorOS?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/github/license/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui?style=flat-square)](LICENSE)
 
-[Releases](https://github.com/ByteJuno/HuaweiPods-ColorOS/releases) ·
-[Documentation](https://huaweipods.npiter.de/) ·
-[Support the project](docs/sponsor/index.md) ·
-[Report an issue](https://github.com/ByteJuno/HuaweiPods-ColorOS/issues) ·
-[Telegram updates](https://t.me/ByteJuno)
+[Releases](https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases) ·
+[Report an issue](https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/issues) ·
+[Original upstream](https://github.com/Nshpiter/HuaweiPods) ·
+[ColorOS upstream](https://github.com/ByteJuno/HuaweiPods-ColorOS)
 
 **[简体中文](README.md)** · **English**
 
 </div>
 
-HuaweiPods ColorOS brings Huawei earphone battery and controls to ColorOS Quick Device Connect, My Devices, Device Space, system Bluetooth settings and Fluid Cloud. It uses the independent application ID `io.github.artifical0.huaweipods.coloros`, so the original HuaweiPods LSPosed entry cannot replace it.
+> [!IMPORTANT]
+> This repository is a third-party **COUI fork** of [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS), which is based on [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods).
+> All ColorOS integration, Huawei earphone protocols, L2HC injection and model support come from the original authors. **This fork only changes UI and interaction layers.** Huge thanks to Nshpiter and ByteJuno, and to every referenced open-source project (see "Credits").
 
-This fork targets ColorOS only and removes the Xiaomi / HyperOS integrations. HyperOS users should use upstream [HuaweiPods](https://github.com/Nshpiter/HuaweiPods).
+## What this fork changes (1.9.5-coui)
 
-## Current release: 1.9.4.1
+- **COUI-Kit A3 bottom sheet**: the case-open / connect bottom popup (`BottomPopupActivity`) is rebuilt with [`io.github.itoseo:coui`](https://github.com/ItosEO/COUI-Kit) `BottomSheet` — 45dp rounded corners, drag handle, centered title + "Done" pill, green "Connected" dot, three-part battery panel (L / R / case), light & dark themes.
+- **Independent Fluid Cloud toggle**: "ColorOS Fluid Cloud" is decoupled from the persistent earphone notification into its own switch (Settings → ColorOS Fluid Cloud), so two cards never show up together; notification delegation, settings and config storage all follow the new switch.
+- **Short Fluid Cloud prompts on connect / disconnect**: about 4.5 s on connect and about 4 s on disconnect (card shows "Disconnected · L 84%  R 79%  Case 62%"), then it collapses automatically. `ColorOsLiveAlertService` now works as a timed-dismiss service instead of polling Bluetooth state.
+- **Fluid Cloud earphone icon**: the smallIcon of Fluid Cloud connect / disconnect notifications is now a FreeClip C-bridge vector icon (`res/drawable/ic_stat_pods.xml`: acoustic ball + comfort bean + C-bridge).
+- **In-app self-update (LumaGA logic ported)**: update check, changelog and release links all point to this repository's Releases; APK download supports public mirror acceleration with direct GitHub fallback, concurrent speed probing, automatic slow-source switching and HTTP Range resume, and the dialog shows the active source and resume state.
+- **About page & credits**: developer card, source code, issues and update channel now point to this repository; "Upstream & credits" keeps **Nshpiter** (original project) and **ByteJuno** (ColorOS upstream) as authors, and the references page adds COUI-Kit and LumaGA.
 
-- Experimentally adds Huawei **L2HC 2.0 high-resolution audio codec** support (adapted from [CodecInjectorL2HC](https://github.com/LostMyMind/CodecInjectorL2HC)): supports ColorOS 17 L2CAP Echo handshake, early `0xFE35` SDP, A2DP codec negotiation, and stereo software encoding; adds L2HC toggle, bitrate presets (Adaptive / 320 / 640 / 960 kbps), and sample rate selection (48 kHz / 96 kHz) in module settings, plus TX-queue/write-failure ABR anti-stutter tuning and proper `L2HC` labels/options in Control Center, Bluetooth details, and ColorOS Developer Options.
-- Adds **in-app updates and changelog history**: the update prompt can now download and launch the APK installer directly inside the app (with trusted release URL/package verification and live progress), and About → Changelog opens an in-app release history page.
-- Completes real-device earphone icon replacement for ColorOS 17 home-screen widgets, Control Center tiles, and seedling cards.
-- Fixes duplicate double popups when opening the case with the optional bottom popup enabled, and adapts to obfuscated ColorOS 17 `BaseViewData` / `DialogActivity.onNewIntent` so native Quick Device Connect popups load real earphone images without premature dismissal.
+## Version & release conventions
 
-Verified L2HC 2.0 playback on PLK110 / ColorOS 17 (`HUAWEI FreeClip`), and community-verified L2HC streaming on `HUAWEI FreeClip 2` (#16). See the [1.9.4.1 release notes](.github/release-notes/1.9.4.1.md) for details and the [release notes directory](.github/release-notes/) for older versions.
+- Current version: `1.9.5-coui` (versionCode `35`), application ID stays `io.github.artifical0.huaweipods.coloros`.
+- This fork is signed with the **debug keystore** (`app/debug.keystore`), which differs from the official / upstream signature: uninstall any other-signed HuaweiPods ColorOS first; later builds of this fork can be installed over each other.
+- **Release tags must use `<versionCode>-<versionName>`** (e.g. `35-1.9.5-coui`), otherwise in-app update check / changelog cannot parse them (`GitHubReleaseChecker.parseTag`). Any `.apk` asset name works; `HuaweiPods-ColorOS-COUI-edge.apk` is recommended.
+- APKs for this fork are built in the cloud with GitHub Actions (see "Build").
 
-## Features
+## Features (inherited from upstream)
 
-- Shows earphone images and battery in ColorOS Quick Device Connect, My Devices, Device Space, home-screen widgets, Control Center tiles, and seedling cards.
-- Publishes left / right / case battery to the ColorOS earphone battery channel for the status bar, Bluetooth settings and other system UI.
-- Experimentally injects Huawei **L2HC 2.0** audio codec with bitrate/sample-rate settings, adaptive ABR anti-stutter control, and `L2HC` display in system Bluetooth & Developer Options.
-- Provides quick ANC, low-latency or wear-detection controls in My Devices, the module popup and Fluid Cloud.
-- Offers model-specific ANC, transparency, ANC level, gesture, sound preset and EQ settings.
-- Identifies modern models and colors over Bluetooth and downloads images from Huawei's CDN, falling back to cached or bundled images.
-- Includes low-battery reminders, manual model binding by Bluetooth address, in-app APK update installation, release changelog history, and a scope restart prompt.
+- Shows earphone images and battery in ColorOS Quick Device Connect, My Devices, Device Space, home-screen widgets, Control Center tiles and seedling cards.
+- Publishes left / right / case battery to the ColorOS earphone battery channel.
+- Experimentally injects Huawei **L2HC 2.0** audio codec with bitrate / sample-rate settings and adaptive ABR anti-stutter control.
+- Quick ANC, low-latency or wear-detection controls in My Devices, the module popup and Fluid Cloud; model-specific ANC levels, gestures, sound presets and EQ.
+- Low-battery reminders, manual model binding by Bluetooth address, in-app APK updates, release history and scope restart prompt.
 
-## Supported models
-
-One APK supports the 20 models below. The table lists integrated capabilities only; behavior may vary with earphone firmware and ColorOS component versions.
-
-| Model | Status | Main capabilities |
-| --- | --- | --- |
-| HUAWEI FreeBuds 3 | Stable | Battery, ANC on/off, nine-position spatial ANC, double-tap |
-| HUAWEI FreeBuds 4E | Extended | Battery, two ANC levels with readback, double-tap / press-and-hold, wear detection, 3 sound presets |
-| HUAWEI FreeBuds 4 | Extended, not tested on ColorOS | Separate model and image identity with shared 4E-family controls |
-| HUAWEI FreeBuds 5 | Extended | Battery, three ANC levels with readback, wear detection, 4 sound presets, high-quality audio, low latency |
-| HUAWEI FreeBuds 5i | Extended | Battery, transparency / ANC readback, four ANC levels, double-tap, wear detection, 4 sound presets, high-quality audio, low latency |
-| HUAWEI FreeBuds SE 4 ANC | Extended | Battery, transparency / ANC readback, three ANC levels, wind-noise reduction, 4 sound presets, 10-band EQ, low latency |
-| HUAWEI FreeBuds 6i | Extended | Battery, transparency / ANC, four ANC levels, voice transparency, double / triple-tap, 4 sound presets, 10-band EQ, low latency |
-| HUAWEI FreeBuds 6 | Extended, not tested on ColorOS | Battery, three ANC levels with readback, adaptive volume, drop alerts, wear detection, sound presets, low latency |
-| HUAWEI FreeBuds Pro 3 | Extended | Battery, three-mode control with readback, four ANC levels, voice transparency, long-press / pinch / swipe, low latency |
-| HUAWEI FreeBuds Pro 4 | Basic | Battery, ANC on/off |
-| HUAWEI FreeBuds Pro 5 | Extended | Battery, three-mode readback, four ANC levels, transparency modes, gestures, wear detection, head and voice controls, spatial audio, 9 sound presets, 10-band EQ, high-quality audio, low latency, dual-device connection |
-| HUAWEI FreeBuds 7 | Extended, not tested on ColorOS | Battery, three-mode readback and three ANC levels, spatial audio, gestures, wear detection, 8 sound presets, 10-band EQ, high-quality audio, low latency; protocol verified upstream on HyperOS ([notes](docs/FREEBUDS7_ADAPTATION.md), Chinese) |
-| HUAWEI FreeBuds 7i | Extended | Battery, transparency / ANC readback, four ANC levels, gestures, wear detection, head control, spatial audio, 4 sound presets, 10-band EQ, high-quality audio, low latency, dual-device management |
-| HUAWEI FreeClip | Extended | Three-part battery, double / triple-tap, wear detection, adaptive left/right earbuds, drop reminder, 4 sound presets, low latency |
-| HUAWEI FreeClip 2 | Extended | Battery, double / triple-tap and swipe, spatial audio, low latency, nod / shake actions, noisy-environment volume boost |
-| HUAWEI FreeClip 2 Collector Edition | Extended, not tested on ColorOS | Separate model and color image identity with shared FreeClip 2 controls |
-| HUAWEI FreeArc | Extended | Three-part battery, double / triple-tap, press-and-hold and swipe, 5 sound presets, 10-band EQ |
-| HUAWEI Eyewear (1st generation) | Basic | Left / right temple battery |
-| HUAWEI Eyewear 2 | Basic | Left / right temple battery, double-tap / swipe, low latency |
-| HUAWEI Eyewear 3 | Basic | Model identification, left / right temple battery, color images |
+Supported models match upstream (20 models including **HUAWEI FreeClip 2**, FreeClip 2 Collector Edition, FreeClip, FreeBuds series, FreeArc, Huawei Eyewear). See the [upstream README](https://github.com/Nshpiter/HuaweiPods) and [ColorOS upstream README](https://github.com/ByteJuno/HuaweiPods-ColorOS) for the full matrix.
 
 ## Requirements
 
-- OPPO / OnePlus / realme device running ColorOS 16 or 17
+- OPPO / OnePlus / realme device running ColorOS 16 or 17 (the COUI A3 sheet targets ColorOS 17; older ColorOS falls back to the default style)
 - Android 15+
-- LSPosed API 101+ (starting with 1.9.4.1, automatic hot-reload is disabled due to the L2HC native hook; restart Bluetooth or reboot after updates or toggling L2HC)
-- A paired model from the table
+- Root + LSPosed API 101+ (L2HC native hook disables hot reload; restart Bluetooth or reboot after updates or toggling L2HC)
+- A paired supported Huawei earphone model
 
 ## Quick start
 
-1. Install the APK from [GitHub Releases](https://github.com/ByteJuno/HuaweiPods-ColorOS/releases) and follow the first-run guide to check LSPosed and scopes.
+1. Download and install the APK from [GitHub Releases](https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui/releases) (uninstall other-signed builds first) and follow the first-run guide to check LSPosed and scopes.
 2. Enable the module in LSPosed and select scopes:
    - Required: `com.android.bluetooth`, `com.heytap.mydevices`, `com.heytap.accessory`
-   - Optional: `com.oplus.wirelesssettings` (battery, `L2HC` label, and earphone-settings entry in system Bluetooth settings)
-   - Optional: `com.android.settings` (three-part battery on device details and `L2HC` codec display/selection in Developer Options)
-   - Optional: `com.android.systemui` (three-part battery on the Control Center Bluetooth tile and Fluid Cloud capsule)
-   - Optional: `com.huawei.smartaudio` (FreeClip 2 spatial-audio and sound-preset sync when Huawei AI Life/Smart Audio is installed)
-3. Restart the scoped apps from HuaweiPods, or restart system Bluetooth / reboot the phone (required after updating or toggling L2HC).
-4. For Fluid Cloud, enable **ColorOS Fluid Cloud** in HuaweiPods settings and **Live alerts** in system notification settings.
-5. Connect your earphones. If a renamed or legacy device is not identified, select its model once in HuaweiPods.
-
-If Fluid Cloud appears only after opening the app, enable HuaweiPods ColorOS in system auto-launch settings and allow all background activity under App info → Battery management. Recheck these settings after reinstalling.
-
-Versions from 1.8.1-coloros.2 use a fixed signing key and support in-place updates. Earlier versions require reinstalling. See [getting started](docs/guide/getting-started.md) for more details.
-
-## Adding models
-
-New models need captured communication between Huawei AI Life/Smart Audio (`com.huawei.smartaudio`) and the earphones. Remove device addresses, account data and other personal information before sharing captures. See the [Huawei earphone capture guide](docs/DEBUG_CAPTURE_GUIDE.md) (Chinese).
-
-For a new ColorOS version, connect the phone and run `./tools/capture-coloros-environment.ps1` in Windows PowerShell to create a host environment package without logs, account data or Bluetooth addresses.
+   - Optional: `com.oplus.wirelesssettings`, `com.android.settings`, `com.android.systemui`, `com.huawei.smartaudio`
+3. Restart the scoped apps from HuaweiPods, or restart system Bluetooth / reboot.
+4. **Fluid Cloud**: enable "ColorOS Fluid Cloud" in settings (independent from "persistent earphone notification") and enable "Live alerts" in system notification settings. Prompts collapse after ~4.5 s (connect) / ~4 s (disconnect).
+5. **A3 bottom popup**: enable "Case-open bottom popup" in settings (off by default), then unlock the screen and open the case / take out the earphones to establish a new connection (once per connection session; restarting while connected won't show it). If it doesn't show, allow auto-launch and background activity in "ColorOS auto-launch settings".
+6. If Fluid Cloud only appears after opening the app, enable auto-launch and allow all background activity for HuaweiPods ColorOS.
 
 ## Build
 
-```bash
-# Release build (LSPosed API 102, compatible with 101)
-./gradlew :app:assembleRelease
+### GitHub Actions (default for this fork)
 
-# Debug build (LSPosed API 101, includes protocol capture UI)
-./gradlew :app:assembleDebug
+Workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) (`Build COUI APK`):
+
+- Triggers: push to `main` / `master` or manual `workflow_dispatch`
+- Environment: JDK 21, Android SDK `platforms;android-37.1`, `build-tools;37.0.0`, NDK `27.2.12479018`, CMake `3.22.1`
+- Steps: `./gradlew :app:testDebugUnitTest` → `./gradlew :app:assembleRelease`
+- Artifact: `HuaweiPods-ColorOS-COUI-apk` containing `HuaweiPods-ColorOS-COUI-edge.apk`
+
+> COUI-Kit requires `compileSdk 37` (minor 1), AGP ≥ 9.1 (9.5.2 here) and Compose 1.13.0; `app/build.gradle.kts` excludes `androidx.navigation3` from COUI to avoid duplicate classes with Miuix navigation3.
+
+### Local build
+
+```bash
+# Requires JDK 21 and Android SDK platform 37.1
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleRelease
 ```
 
-Both builds use the same application ID and cannot be installed side by side.
+Debug and release builds share the same application ID and cannot be installed side by side.
 
 ## Credits
 
-- [HuaweiPods](https://github.com/Nshpiter/HuaweiPods) by Nshpiter (direct upstream)
-- [CodecInjectorL2HC](https://github.com/LostMyMind/CodecInjectorL2HC) by LostMyMind (L2HC 2.0 codec injection reference)
-- [CodecInjector](https://github.com/wxxsfxyzm/CodecInjector) by wxxsfxyzm (original codec injection framework)
-- [OppoPods](https://github.com/1812z/OppoPods) by 1812z (base of HuaweiPods)
-- [OppoPods](https://github.com/Leaf-lsgtky/OppoPods) by Leaf-lsgtky (original project)
-- [HyperPods](https://github.com/Art-Chen/HyperPods) by Art_Chen (system earphone integration reference)
-- [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) by melianmiko (Huawei earphone protocol reference)
-- [HyperIsland](https://github.com/1812z/HyperIsland) by 1812z (About page, update and onboarding reference)
-- [HyperLight](https://github.com/KiminonawaResa/HyperLight) by KiminonawaResa (material hierarchy and motion reference)
-- [Miuix](https://github.com/compose-miuix-ui/miuix) by YuKongA (Compose UI components)
+**Upstream authors (most important)**
+
+- [HuaweiPods](https://github.com/Nshpiter/HuaweiPods) by **Nshpiter** — original project, Huawei earphone protocol and all model support
+- [HuaweiPods ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS) by **ByteJuno** (formerly Artifical0) — ColorOS upstream this COUI fork is built on
+
+**Fork references**
+
+- [COUI-Kit](https://github.com/ItosEO/COUI-Kit) by ItosEO — ColorOS 17 "Liquid Glass" Compose component library (A3 bottom sheet)
+- [LumaGA](https://github.com/Duzc01/LumaGA) by Duzc01 / BugenZhao — in-app self-update reference (mirrors, speed probing, resumable downloads)
+
+**Upstream credits (kept)**
+
+- [CodecInjectorL2HC](https://github.com/LostMyMind/CodecInjectorL2HC) by LostMyMind
+- [CodecInjector](https://github.com/wxxsfxyzm/CodecInjector) by wxxsfxyzm
+- [OppoPods](https://github.com/1812z/OppoPods) by 1812z
+- [OppoPods](https://github.com/Leaf-lsgtky/OppoPods) by Leaf-lsgtky
+- [HyperPods](https://github.com/Art-Chen/HyperPods) by Art_Chen
+- [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) by melianmiko
+- [HyperIsland](https://github.com/1812z/HyperIsland) by 1812z
+- [HyperLight](https://github.com/KiminonawaResa/HyperLight) by KiminonawaResa
+- [Miuix](https://github.com/compose-miuix-ui/miuix) by YuKongA
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). This fork keeps the original copyright notices and credits.

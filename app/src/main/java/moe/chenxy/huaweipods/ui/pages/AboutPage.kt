@@ -90,6 +90,7 @@ internal data class AboutPageActions(
     val onOpenChangelog: () -> Unit,
     val onOpenIssues: () -> Unit,
     val onOpenUpstream: () -> Unit,
+    val onOpenColorOsUpstream: () -> Unit,
     val onOpenOnboarding: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenReferences: () -> Unit,
@@ -114,6 +115,7 @@ fun AboutPage(
     onOpenChangelog: () -> Unit,
     onOpenIssues: () -> Unit,
     onOpenUpstream: () -> Unit,
+    onOpenColorOsUpstream: () -> Unit = onOpenUpstream,
     onOpenOnboarding: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenReferences: () -> Unit,
@@ -220,6 +222,12 @@ fun AboutPage(
                             summary = stringResource(R.string.about_upstream_summary),
                             avatar = R.drawable.about_developer_avatar,
                             onClick = onOpenUpstream,
+                        )
+                        AboutAvatarRow(
+                            title = stringResource(R.string.about_coloros_upstream_title),
+                            summary = stringResource(R.string.about_coloros_upstream_summary),
+                            avatar = R.drawable.about_maintainer_avatar,
+                            onClick = onOpenColorOsUpstream,
                         )
                     }
                 }
@@ -356,6 +364,7 @@ internal fun AboutTabPage(
         onOpenChangelog = actions.onOpenChangelog,
         onOpenIssues = actions.onOpenIssues,
         onOpenUpstream = actions.onOpenUpstream,
+        onOpenColorOsUpstream = actions.onOpenColorOsUpstream,
         onOpenOnboarding = actions.onOpenOnboarding,
         onOpenSettings = actions.onOpenSettings,
         onOpenReferences = actions.onOpenReferences,
@@ -455,7 +464,7 @@ private fun DeveloperCard(onOpenDeveloper: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
-                painter = painterResource(R.drawable.about_maintainer_avatar),
+                painter = painterResource(R.drawable.about_coui_avatar),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

@@ -225,6 +225,30 @@ private fun UpdateDownloadStatusSection(downloadState: UpdateDownloadState) {
                         )
                     }
                 }
+                if (downloadState.source.isNotBlank() || downloadState.resumed) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (downloadState.source.isNotBlank()) {
+                                stringResource(R.string.update_download_source, downloadState.source)
+                            } else {
+                                ""
+                            },
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                        if (downloadState.resumed) {
+                            Text(
+                                text = stringResource(R.string.update_download_resumed),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                style = MiuixTheme.textStyles.body2,
+                            )
+                        }
+                    }
+                }
             }
         }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  流体云 / 通知栏小图标（24dp 单色矢量）。
+  造型：HUAWEI FreeClip 耳夹 C 形桥正面轮廓——右上声学球、右下斜放的舒适豆、中间细 C 桥。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- C 形桥 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M15.14,6.56 A6,6 0 1 0 15.14,17.44" />
+    <!-- 声学球 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.8,6.1 A3.9,3.9 0 1 1 19.6,6.1 A3.9,3.9 0 1 1 11.8,6.1 Z" />
+    <!-- 舒适豆（倾斜 -25°） -->
+    <group
+        android:pivotX="15.5"
+        android:pivotY="17.7"
+        android:rotation="-25">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M11.8,17.7 A3.7,2.7 0 1 1 19.2,17.7 A3.7,2.7 0 1 1 11.8,17.7 Z" />
+    </group>
+</vector>

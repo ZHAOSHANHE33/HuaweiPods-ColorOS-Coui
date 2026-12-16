@@ -57,6 +57,13 @@ internal fun AboutReferencesPage(
                 )
             }
         }
+        item(key = "referencesUpstream") {
+            ReferenceGroup(
+                title = stringResource(R.string.about_references_upstream_section),
+                references = upstreamReferences,
+                onOpenReference = onOpenReference,
+            )
+        }
         item(key = "referencesIntegration") {
             ReferenceGroup(
                 title = stringResource(R.string.about_references_integration_section),
@@ -105,6 +112,24 @@ private fun ReferenceGroup(
         }
     }
 }
+
+private val upstreamReferences = listOf(
+    AboutReference(
+        name = "HuaweiPods ColorOS · ByteJuno",
+        summaryRes = R.string.reference_coloros_upstream_summary,
+        url = "https://github.com/ByteJuno/HuaweiPods-ColorOS",
+    ),
+    AboutReference(
+        name = "COUI-Kit · ItosEO",
+        summaryRes = R.string.reference_coui_summary,
+        url = "https://github.com/ItosEO/COUI-Kit",
+    ),
+    AboutReference(
+        name = "LumaGA · Duzc01",
+        summaryRes = R.string.reference_lumaga_summary,
+        url = "https://github.com/Duzc01/LumaGA",
+    ),
+)
 
 private val integrationReferences = listOf(
     AboutReference(

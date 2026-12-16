@@ -130,12 +130,13 @@ sealed interface Screen : NavKey {
 }
 
 private const val DEVICE_CONNECT_TIMEOUT_MS = 15_000L
-private const val GITHUB_REPOSITORY_URL = "https://github.com/ByteJuno/HuaweiPods-ColorOS"
-// 开发者卡片展示本适配版维护者；“原项目”一栏保留 HuaweiPods 原作者署名与入口。
-private const val GITHUB_DEVELOPER_URL = "https://github.com/ByteJuno"
-private const val TELEGRAM_CHANNEL_URL = "https://t.me/ByteJuno"
-private const val UPSTREAM_REPOSITORY_URL = "https://github.com/Nshpiter/HuaweiPods"
+// COUI 改造版仓库与维护者；上游原项目与 ColorOS 适配上游在“原项目与致谢”里单独署名。
+private const val GITHUB_REPOSITORY_URL = "https://github.com/ZHAOSHANHE33/HuaweiPods-ColorOS-Coui"
+private const val GITHUB_DEVELOPER_URL = "https://github.com/ZHAOSHANHE33"
 private const val GITHUB_RELEASES_URL = "$GITHUB_REPOSITORY_URL/releases"
+private const val UPDATE_CHANNEL_URL = GITHUB_RELEASES_URL
+private const val UPSTREAM_REPOSITORY_URL = "https://github.com/Nshpiter/HuaweiPods"
+private const val COLOROS_UPSTREAM_REPOSITORY_URL = "https://github.com/ByteJuno/HuaweiPods-ColorOS"
 private const val GITHUB_ISSUES_URL = "$GITHUB_REPOSITORY_URL/issues"
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -307,10 +308,12 @@ internal fun MainUI(
                 context = context,
                 release = target,
                 currentVersionName = BuildConfig.VERSION_NAME,
-                onProgress = { downloaded, total ->
+                onProgress = { downloaded, total, source, resumed ->
                     updateDownloadState = UpdateDownloadState.Downloading(
                         downloadedBytes = downloaded,
                         totalBytes = total,
+                        source = source,
+                        resumed = resumed,
                     )
                 },
             )
@@ -1119,7 +1122,7 @@ internal fun MainUI(
         },
         onOpenDeveloper = { openExternalUrl(context, GITHUB_DEVELOPER_URL) },
         onOpenGitHub = { openExternalUrl(context, GITHUB_REPOSITORY_URL) },
-        onOpenChannel = { openExternalUrl(context, TELEGRAM_CHANNEL_URL) },
+        onOpenChannel = { openExternalUrl(context, UPDATE_CHANNEL_URL) },
         onOpenChangelog = {
             if (backStack.lastOrNull() != Screen.Changelog) {
                 backStack.add(Screen.Changelog)
@@ -1127,6 +1130,7 @@ internal fun MainUI(
         },
         onOpenIssues = { openExternalUrl(context, GITHUB_ISSUES_URL) },
         onOpenUpstream = { openExternalUrl(context, UPSTREAM_REPOSITORY_URL) },
+        onOpenColorOsUpstream = { openExternalUrl(context, COLOROS_UPSTREAM_REPOSITORY_URL) },
         onOpenOnboarding = onOpenOnboarding,
         onOpenSettings = {
             if (backStack.lastOrNull() != Screen.Settings) {
