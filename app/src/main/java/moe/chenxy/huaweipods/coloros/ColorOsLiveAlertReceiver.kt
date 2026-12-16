@@ -555,6 +555,8 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
         val statePrefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
         val eventAddress = intent.getStringExtra("address")?.uppercase()?.takeIf(String::isNotBlank)
         val action = HuaweiPodsAction.canonical(intent.action)
+        // apply() 会立即更新内存，必须在写入新档位前读取旧卡片，才能判断档位是否变化。
+        val card = readLiveAlertCard(statePrefs)
         val reportedMode = if (action == HuaweiPodsAction.ACTION_PODS_ANC_CHANGED) {
             NoiseControlMode.fromBroadcastStatus(intent.getIntExtra("status", 0)).also { mode ->
                 if (!mode.isKnown()) return
@@ -574,7 +576,7 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
         } else {
             null
         }
-        val card = readLiveAlertCard(statePrefs) ?: return
+        card ?: return
         if (eventAddress != null && !eventAddress.equals(card.address, ignoreCase = true)) return
         // 仅连接提示窗口内允许重建卡片；断开提示或已收起的胶囊不刷新。
         if (statePrefs.getString(ColorOsLiveAlertPrompt.KEY_KIND, null) ==
@@ -584,7 +586,7 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
         val updated = when (action) {
             HuaweiPodsAction.ACTION_PODS_ANC_CHANGED -> {
                 val mode = reportedMode ?: return
-                if (mode == card.noiseMode) return
+                if (!shouldRefreshLiveAlertNoiseMode(card.noiseMode, mode)) return
                 LiveAlertCard(card.address, card.title, card.route, card.battery, mode, card.deviceName)
             }
 
