@@ -3,6 +3,8 @@ package moe.chenxy.huaweipods.coloros
 import moe.chenxy.huaweipods.coloros.ColorOsLiveAlertPrompt.BatteryAction
 import moe.chenxy.huaweipods.coloros.ColorOsLiveAlertPrompt.batteryAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorOsLiveAlertPromptTest {
@@ -54,6 +56,54 @@ class ColorOsLiveAlertPromptTest {
                 promptAddress = "AA:BB",
                 address = "CC:DD",
                 now = 6_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun `repeated connected updates for the same device are not a new session`() {
+        assertTrue(
+            ColorOsLiveAlertPrompt.isNewConnectionSession(
+                currentAddress = null,
+                eventAddress = "AA:BB",
+            ),
+        )
+        assertFalse(
+            ColorOsLiveAlertPrompt.isNewConnectionSession(
+                currentAddress = "AA:BB",
+                eventAddress = "aa:bb",
+            ),
+        )
+        assertTrue(
+            ColorOsLiveAlertPrompt.isNewConnectionSession(
+                currentAddress = "AA:BB",
+                eventAddress = "CC:DD",
+            ),
+        )
+        assertFalse(
+            ColorOsLiveAlertPrompt.isNewConnectionSession(
+                currentAddress = "AA:BB",
+                eventAddress = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `battery refresh inside the prompt window keeps the original deadline`() {
+        assertEquals(
+            5_500L,
+            ColorOsLiveAlertPrompt.promptWindowUntil(
+                action = BatteryAction.UPDATE_PROMPT,
+                existingUntil = 5_500L,
+                now = 2_000L,
+            ),
+        )
+        assertEquals(
+            6_000L,
+            ColorOsLiveAlertPrompt.promptWindowUntil(
+                action = BatteryAction.START_PROMPT,
+                existingUntil = 0L,
+                now = 1_500L,
             ),
         )
     }

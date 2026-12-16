@@ -70,6 +70,30 @@ internal object ColorOsLiveAlertPrompt {
         return BatteryAction.START_PROMPT
     }
 
+    /**
+     * 是否是一次新的连接会话。
+     *
+     * 蓝牙进程会在每次电量回包（含 15 秒后台刷新、界面刷新状态）时顺带重发
+     * connected 状态；只有地址变化或当前尚无已连接地址时才允许重置提示窗口，
+     * 否则每次刷新都会把已经收起/即将收起的卡片重新拉起。
+     */
+    fun isNewConnectionSession(currentAddress: String?, eventAddress: String?): Boolean {
+        if (eventAddress.isNullOrBlank()) return false
+        if (currentAddress.isNullOrBlank()) return true
+        return !currentAddress.equals(eventAddress, ignoreCase = true)
+    }
+
+    /** 连接提示的截止时间：窗口内的电量刷新只更新内容，不顺延，避免卡片常驻。 */
+    fun promptWindowUntil(
+        action: BatteryAction,
+        existingUntil: Long,
+        now: Long,
+    ): Long = if (action == BatteryAction.UPDATE_PROMPT && existingUntil > now) {
+        existingUntil
+    } else {
+        now + CONNECT_DURATION_MS
+    }
+
     fun clearCardSnapshot(prefs: SharedPreferences) {
         val editor = prefs.edit()
         CARD_SNAPSHOT_KEYS.forEach(editor::remove)

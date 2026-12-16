@@ -166,13 +166,21 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
             .putInt("event_boot", boot ?: -1).apply()
         when (HuaweiPodsAction.canonical(intent.action)) {
             HuaweiPodsAction.ACTION_PODS_CONNECTED -> {
-                statePrefs.edit()
-                    .putLong(KEY_LAST_DISCONNECT_ELAPSED, 0L)
-                    .putString(KEY_CURRENT_ADDRESS, intent.getStringExtra("address"))
-                    .putString(ColorOsLiveAlertPrompt.KEY_KIND, "")
-                    .putLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L)
-                    .putString(ColorOsLiveAlertPrompt.KEY_ADDRESS, intent.getStringExtra("address").orEmpty())
-                    .apply()
+                // 电量刷新/界面刷新也会 force 重发 connected；只有真正换了一次连接会话才重置提示窗口。
+                val address = intent.getStringExtra("address")
+                if (ColorOsLiveAlertPrompt.isNewConnectionSession(
+                        statePrefs.getString(KEY_CURRENT_ADDRESS, null),
+                        address,
+                    )
+                ) {
+                    statePrefs.edit()
+                        .putLong(KEY_LAST_DISCONNECT_ELAPSED, 0L)
+                        .putString(KEY_CURRENT_ADDRESS, address)
+                        .putString(ColorOsLiveAlertPrompt.KEY_KIND, "")
+                        .putLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L)
+                        .putString(ColorOsLiveAlertPrompt.KEY_ADDRESS, address.orEmpty())
+                        .apply()
+                }
                 return
             }
 
@@ -186,13 +194,21 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
                 if (intent.getStringExtra("state") == "disconnected") {
                     completionPending = confirmDisconnected(context, manager, statePrefs, intent.getStringExtra("address"), eventElapsed, onComplete)
                 } else if (intent.getStringExtra("state") == "connected") {
-                    statePrefs.edit()
-                        .putLong(KEY_LAST_DISCONNECT_ELAPSED, 0L)
-                        .putString(KEY_CURRENT_ADDRESS, intent.getStringExtra("address"))
-                        .putString(ColorOsLiveAlertPrompt.KEY_KIND, "")
-                        .putLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L)
-                        .putString(ColorOsLiveAlertPrompt.KEY_ADDRESS, intent.getStringExtra("address").orEmpty())
-                        .apply()
+                    // 蓝牙电量回包会紧跟着发一条 connected 状态，不能把已过期的提示窗口重新打开。
+                    val address = intent.getStringExtra("address")
+                    if (ColorOsLiveAlertPrompt.isNewConnectionSession(
+                            statePrefs.getString(KEY_CURRENT_ADDRESS, null),
+                            address,
+                        )
+                    ) {
+                        statePrefs.edit()
+                            .putLong(KEY_LAST_DISCONNECT_ELAPSED, 0L)
+                            .putString(KEY_CURRENT_ADDRESS, address)
+                            .putString(ColorOsLiveAlertPrompt.KEY_KIND, "")
+                            .putLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L)
+                            .putString(ColorOsLiveAlertPrompt.KEY_ADDRESS, address.orEmpty())
+                            .apply()
+                    }
                 }
                 return
             }
@@ -244,21 +260,23 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
         val promptIdentity = intent.getStringExtra("address").orEmpty().ifBlank {
             statePrefs.getString(KEY_CURRENT_ADDRESS, null).orEmpty()
         }
-        when (ColorOsLiveAlertPrompt.batteryAction(
+        val batteryAction = ColorOsLiveAlertPrompt.batteryAction(
             promptKind = statePrefs.getString(ColorOsLiveAlertPrompt.KEY_KIND, null),
             promptUntil = statePrefs.getLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L),
             promptAddress = statePrefs.getString(ColorOsLiveAlertPrompt.KEY_ADDRESS, null),
             address = promptIdentity.takeIf(String::isNotBlank),
             now = now,
-        )) {
-            ColorOsLiveAlertPrompt.BatteryAction.IGNORE -> {
-                Log.d(TAG, "Skip ColorOS Live Alert battery update outside prompt window")
-                return
-            }
-            ColorOsLiveAlertPrompt.BatteryAction.START_PROMPT,
-            ColorOsLiveAlertPrompt.BatteryAction.UPDATE_PROMPT -> Unit
+        )
+        if (batteryAction == ColorOsLiveAlertPrompt.BatteryAction.IGNORE) {
+            Log.d(TAG, "Skip ColorOS Live Alert battery update outside prompt window")
+            return
         }
-        val promptUntil = now + ColorOsLiveAlertPrompt.CONNECT_DURATION_MS
+        // 窗口内的电量刷新只更新内容、不顺延截止时间，确保提示仍按时收起。
+        val promptUntil = ColorOsLiveAlertPrompt.promptWindowUntil(
+            action = batteryAction,
+            existingUntil = statePrefs.getLong(ColorOsLiveAlertPrompt.KEY_UNTIL, 0L),
+            now = now,
+        )
         val promptEdit = statePrefs.edit()
             .putString(ColorOsLiveAlertPrompt.KEY_KIND, ColorOsLiveAlertPrompt.KIND_CONNECTED)
             .putLong(ColorOsLiveAlertPrompt.KEY_UNTIL, promptUntil)
@@ -321,11 +339,26 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
         ).putExtra(ColorOsLiveAlertService.EXTRA_DEVICE_ADDRESS, address)
             .putExtra(ColorOsLiveAlertService.EXTRA_PROMPT_KIND, ColorOsLiveAlertPrompt.KIND_CONNECTED)
             .putExtra(ColorOsLiveAlertService.EXTRA_PROMPT_UNTIL, promptUntil)
-        runCatching { context.startForegroundService(serviceIntent) }
-            .onFailure {
-                manager.notify(NOTIFICATION_ID, notification)
-                Log.w(TAG, "Foreground keep-alive unavailable; posted notification directly", it)
-            }
+        if (batteryAction == ColorOsLiveAlertPrompt.BatteryAction.UPDATE_PROMPT &&
+            manager.activeNotifications.any { it.id == NOTIFICATION_ID }
+        ) {
+            // 窗口内电量刷新：原地更新正在显示的卡片，不重启前台服务，避免流体云再次弹出动画。
+            runCatching { manager.notify(NOTIFICATION_ID, notification) }
+                .onFailure {
+                    Log.w(TAG, "In-place Live Alert update failed; restarting foreground service", it)
+                    runCatching { context.startForegroundService(serviceIntent) }
+                        .onFailure { error ->
+                            manager.notify(NOTIFICATION_ID, notification)
+                            Log.w(TAG, "Foreground keep-alive unavailable; posted notification directly", error)
+                        }
+                }
+        } else {
+            runCatching { context.startForegroundService(serviceIntent) }
+                .onFailure {
+                    manager.notify(NOTIFICATION_ID, notification)
+                    Log.w(TAG, "Foreground keep-alive unavailable; posted notification directly", it)
+                }
+        }
         Log.d(TAG, "ColorOS Live Alert posted")
         } catch (error: Exception) {
             succeeded = false
