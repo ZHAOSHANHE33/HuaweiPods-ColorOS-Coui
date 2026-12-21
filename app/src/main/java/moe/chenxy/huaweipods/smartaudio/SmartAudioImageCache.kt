@@ -107,15 +107,29 @@ internal object SmartAudioImageCache {
     fun resumePending(context: Context) {
         val appContext = context.applicationContext ?: context
         val prefs = appContext.getSharedPreferences(ConfigManager.PREFS_NAME, Context.MODE_PRIVATE)
-        val identities = PodImagePrefs.latestCloudIdentities(prefs)
+        val seen = mutableSetOf<String>()
+        val identities = buildList {
+            PodImagePrefs.latestCloudIdentities(prefs).forEach { stored ->
+                if (seen.add(stored.address.uppercase())) {
+                    add(Triple(stored.address, stored.modelId, stored.subModelId))
+                }
+            }
+            PodImagePrefs.load(prefs).forEach { earphone ->
+                val modelId = earphone.cloudModelId
+                val subModelId = earphone.cloudSubModelId
+                if (!modelId.isNullOrBlank() && !subModelId.isNullOrBlank() && seen.add(earphone.address.uppercase())) {
+                    add(Triple(earphone.address, modelId, subModelId))
+                }
+            }
+        }
         if (identities.isNotEmpty()) {
             Log.i(TAG, "Resuming ${identities.size} stored official image identities")
         }
-        identities.forEach { stored ->
+        identities.forEach { (address, modelId, subModelId) ->
             SmartAudioResourceIdentityPolicy.normalize(
-                address = stored.address,
-                modelId = stored.modelId,
-                subModelId = stored.subModelId,
+                address = address,
+                modelId = modelId,
+                subModelId = subModelId,
             )?.let { request(appContext, it) }
         }
     }
@@ -126,7 +140,8 @@ internal object SmartAudioImageCache {
         if (earphone.cloudModelId != identity.modelId || earphone.cloudSubModelId != identity.subModelId) {
             return false
         }
-        return earphone.cloudImagePath(PodImageResource.BOX)?.let(::File)?.isFile == true
+        val imageReady = earphone.cloudImagePath(PodImageResource.BOX)?.let(::File)?.isFile == true
+        return imageReady && (!wantsAnimations(context) || OfficialPodAnimationCache.isReady(context, identity))
     }
 
     internal fun downloadAndInstall(context: Context, identity: SmartAudioResourceIdentity) {
@@ -158,9 +173,17 @@ internal object SmartAudioImageCache {
                 ),
             ) { "官方资源包大小与配置不符" }
             throwIfInterrupted()
-            val extracted = OfficialSmartAudioArchive.extract(archive, File(staging, "images"))
+            val includeAnimations = wantsAnimations(context)
+            val extracted = OfficialSmartAudioArchive.extract(
+                archive,
+                File(staging, "images"),
+                includeAnimations = includeAnimations,
+            )
             listOfNotNull(extracted.box, extracted.left, extracted.right).forEach(::requireDecodablePng)
             normalizeSparseTransparentBox(extracted.box)
+            if (includeAnimations) runCatching {
+                OfficialPodAnimationCache.install(context, identity, extracted.animations)
+            }.onFailure { Log.w(TAG, "Official animation install failed model=${identity.modelId}", it) }
             installImages(context, identity, extracted)
         } finally {
             staging.deleteRecursively()
@@ -220,6 +243,8 @@ internal object SmartAudioImageCache {
             subModelId = identity.subModelId,
         )
     }
+
+    private fun wantsAnimations(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = true
 
     /**
      * 华为部分眼镜主图是大方图中间的一条窄内容；只对这种极端透明留白做裁边，

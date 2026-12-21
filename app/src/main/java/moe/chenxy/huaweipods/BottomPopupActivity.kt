@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +25,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,7 @@ import moe.chenxy.huaweipods.config.ConfigManager
 import moe.chenxy.huaweipods.pods.hasChargingCase
 import moe.chenxy.huaweipods.ui.AppTheme
 import moe.chenxy.huaweipods.ui.components.CouiPodStatus
-import moe.chenxy.huaweipods.utils.PodImageLoader
+import moe.chenxy.huaweipods.ui.components.PodConnectionArtwork
 import moe.chenxy.huaweipods.utils.miuiStrongToast.data.BatteryParams
 import moe.chenxy.huaweipods.utils.miuiStrongToast.data.HuaweiPodsAction
 import moe.chenxy.huaweipods.utils.miuiStrongToast.data.addHuaweiPodsAction
@@ -128,7 +127,7 @@ class BottomPopupActivity : ComponentActivity() {
 }
 
 private const val STATE_SESSION_ID = "bottom_popup_authorized_session_id"
-private const val AUTO_DISMISS_MS = 6000L
+private const val AUTO_DISMISS_MS = 9000L
 private const val EXIT_SETTLE_MS = 350L
 
 @SuppressLint("UnspecifiedRegisterReceiverFlag")
@@ -140,11 +139,8 @@ private fun BottomPopupContent(
 ) {
     val target = session.target
     val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences(ConfigManager.PREFS_NAME, Context.MODE_PRIVATE)
-    }
     val systemDark = isSystemInDarkTheme()
-    val dark = when (themeMode) {
+    val isDark = when (themeMode) {
         1 -> false
         2 -> true
         else -> systemDark
@@ -154,6 +150,7 @@ private fun BottomPopupContent(
     val sheetVisible = remember { mutableStateOf(true) }
     var finished by remember { mutableStateOf(false) }
     var battery by remember { mutableStateOf(BatteryParams()) }
+    var artworkRevision by remember { mutableIntStateOf(0) }
 
     fun close() {
         if (finished) return
@@ -195,6 +192,17 @@ private fun BottomPopupContent(
         }
     }
 
+    val imageReceiver = remember(session) {
+        object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent?.action != HuaweiPodsAction.ACTION_POD_IMAGES_CHANGED) return
+                if (intent.getStringExtra("address").equals(target.address, ignoreCase = true)) {
+                    artworkRevision++
+                }
+            }
+        }
+    }
+
     DisposableEffect(session) {
         context.registerReceiver(
             receiver,
@@ -204,6 +212,11 @@ private fun BottomPopupContent(
             },
             Context.RECEIVER_EXPORTED,
         )
+        context.registerReceiver(
+            imageReceiver,
+            IntentFilter(HuaweiPodsAction.ACTION_POD_IMAGES_CHANGED),
+            Context.RECEIVER_NOT_EXPORTED,
+        )
         context.sendIdentitySharingBroadcast(Intent(HuaweiPodsAction.ACTION_REFRESH_STATUS).apply {
             putPopupTarget(target)
             setPackage(HuaweiPodsBroadcastTrustPolicy.PACKAGE_BLUETOOTH)
@@ -211,6 +224,7 @@ private fun BottomPopupContent(
         })
         onDispose {
             runCatching { context.unregisterReceiver(receiver) }
+            runCatching { context.unregisterReceiver(imageReceiver) }
         }
     }
 
@@ -238,23 +252,12 @@ private fun BottomPopupContent(
         }
     }
 
-    val boxBitmap = remember(target.address, target.route) {
-        runCatching {
-            PodImageLoader.loadBoxBitmap(
-                context = context,
-                prefs = prefs,
-                address = target.address,
-                verifiedRoute = target.route,
-            )
-        }.getOrNull()
-    }
-
     val deviceName = target.deviceName.ifEmpty { stringResource(R.string.app_name) }
 
-    CouiTheme(darkTheme = dark) {
+    CouiTheme(darkTheme = isDark) {
         BottomSheet(
             visible = sheetVisible,
-            dark = dark,
+            dark = isDark,
             onDismissRequest = { close() },
             showDragHandle = true,
             // 透明 Activity 没有可供采样的不透明背景源，强制使用 COUI 不透明表面。
@@ -290,15 +293,13 @@ private fun BottomPopupContent(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                if (boxBitmap != null) {
-                    Image(
-                        bitmap = boxBitmap.asImageBitmap(),
-                        contentDescription = deviceName,
-                        modifier = Modifier.size(168.dp),
-                    )
-                } else {
-                    Spacer(Modifier.height(20.dp))
-                }
+                PodConnectionArtwork(
+                    address = target.address,
+                    route = target.route,
+                    dark = isDark,
+                    playing = sheetVisible.value && !finished,
+                    revision = artworkRevision,
+                )
                 Spacer(Modifier.height(10.dp))
                 CouiPodStatus(
                     batteryParams = battery,

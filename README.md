@@ -25,12 +25,12 @@
 > 本仓库是 [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS) 的第三方 **COUI 改造分支**，其上游为 [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods)。
 > 全部 ColorOS 适配、华为耳机协议、L2HC 注入与机型支持都来自两位原作者，**本分支只做界面与交互层的改造**。感谢 Nshpiter 与 ByteJuno 的开源工作，也感谢所有被参考的开源项目（详见文末「致谢」）。
 
-## 本版改造内容（1.9.7-coui）
+## 本版改造内容（1.9.8-coui）
 
-- **同步上游 1.9.4.2**：合并上游稳定版全部改动——ColorOS 17 控制中心音量条长按二级页控制（噪声控制 / 空间音频）、HUAWEI FreeBuds 7i 四档降噪与人声增强修正、7i 空间音频写入确认与跨进程状态同步、L2HC 2.0 尊重开发者选项手动切码、流体云降噪按钮循环切换修复、官方资源包体积校验容差放宽（FreeClip 2 蓝色款下载修复）、更新后优先建议重启手机。
+- **同步上游 1.9.5-rc2**：合并上游测试版全部改动——ColorOS 官方弹窗接入官方耳机动画（`com.heytap.accessory`，需勾选「快速设备连接」作用域）、全机型官方动画拉取适配（解除必须开启「开盖底部弹窗」的限制，补齐 FreeClip / FreeBuds Pro 4 / 4E / 5i / 6 / Pro 5 / Eyewear 2 等映射）、弹窗动画循环衔接与清晰度优化（7 秒循环、EGL 高精度、CAS 锐化）、初代 HUAWEI FreeBuds Pro 完整支持、控制中心音量二级页状态同步修复（含 PR #26）；同时包含 1.9.4.3-rc1 的 L2HC 开关 0 侵入与 Android 17 蓝牙 `dlopen` 死锁修复。
 - **修复流体云重复弹出**：连接状态广播在后台电量刷新（约 15 秒）时会重复发送，此前会把已收起的提示窗口重新打开；现在只有地址变化 / 无已连接设备才视为新会话，窗口内电量刷新只更新内容不顺延。
 
-- **A3 底部弹窗改用 COUI-Kit（ColorOS 17 凝光视效）**：开盖 / 连接底部弹窗 `BottomPopupActivity` 使用 [`io.github.itoseo:coui`](https://github.com/ItosEO/COUI-Kit) 的 `BottomSheet` 重绘——45dp 大圆角、拖拽条、居中标题 + 「完成」胶囊、绿点「已连接」、三段式电量面板（左 / 右 / 耳机盒），跟随系统深浅色主题。
+- **A3 底部弹窗改用 COUI-Kit（ColorOS 17 凝光视效）**：开盖 / 连接底部弹窗 `BottomPopupActivity` 使用 [`io.github.itoseo:coui`](https://github.com/ItosEO/COUI-Kit) 的 `BottomSheet` 重绘——45dp 大圆角、拖拽条、居中标题 + 「完成」胶囊、绿点「已连接」、三段式电量面板（左 / 右 / 耳机盒）；并接入上游 `PodConnectionArtwork` 播放官方 7 秒循环动画（自定义主图优先，未缓存动画或解码失败自动回退静态图），自动关闭 9 秒，跟随系统深浅色主题。
 - **流体云独立开关**：把「ColorOS 流体云」从「耳机常驻通知」中解耦为独立开关（设置 → ColorOS 流体云），与常驻通知互不影响，不会再出现通知栏两张卡；通知委托、设置应用与配置读写全部按新开关判断。
 - **连接 / 断开短时流体云提示**：连接耳机后流体云展示约 4.5 秒、断开后展示约 4 秒（卡片显示「已断开 · L 84%  R 79%  耳机盒 62%」）然后自动收起；`ColorOsLiveAlertService` 改为定时收起模式，不再常驻轮询蓝牙状态。
 - **流体云耳机图标**：流体云连接 / 断开通知的 smallIcon 由系统蓝牙标识换成 FreeClip 耳夹 C 形桥矢量图标（`res/drawable/ic_stat_pods.xml`：声学球 + 舒适豆 + C 桥）。
@@ -39,9 +39,9 @@
 
 ## 版本与发布约定
 
-- 当前版本：`1.9.7-coui`（versionCode `39`，基于上游 `1.9.4.2` / versionCode `38`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
+- 当前版本：`1.9.8-coui`（versionCode `42`，基于上游 `1.9.5-rc2` / versionCode `41`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
 - 本分支使用 **debug keystore 签名**（`app/debug.keystore`），与官方版 / 上游签名不同：若手机上已安装其他签名的 HuaweiPods ColorOS，请**先卸载再安装本版**；之后本分支内可直接覆盖升级。
-- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `39-1.9.7-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
+- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `42-1.9.8-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
 - 本分支的 APK 由 GitHub Actions 云端构建（见「构建」）。
 
 ## 主要功能（继承自上游）
@@ -53,7 +53,7 @@
 - 在「我的设备」、模块弹窗和流体云中快速切换降噪、低时延或佩戴检测；按机型提供降噪等级、手势、音效和均衡器设置（含 FreeBuds 7i 四档降噪与人声增强修正、空间音频写入回读确认）。
 - 支持低电量提醒、按蓝牙地址手动绑定型号、应用内下载安装更新、查看历史更新记录与作用域重启提示。
 
-支持型号与能力与上游一致（20 个型号，含 **HUAWEI FreeClip 2**、FreeClip 2 典藏版、FreeClip、FreeBuds 系列、FreeArc、华为智能眼镜 / Eyewear 系列等），完整支持矩阵见 [上游 README](https://github.com/Nshpiter/HuaweiPods) 与 [ColorOS 适配上游 README](https://github.com/ByteJuno/HuaweiPods-ColorOS)。
+支持型号与能力与上游一致（21 个型号，含 **HUAWEI FreeClip 2**、FreeClip 2 典藏版、FreeClip、FreeBuds 系列（含初代 FreeBuds Pro）、FreeArc、华为智能眼镜 / Eyewear 系列等），完整支持矩阵见 [上游 README](https://github.com/Nshpiter/HuaweiPods) 与 [ColorOS 适配上游 README](https://github.com/ByteJuno/HuaweiPods-ColorOS)。
 
 ## 使用要求
 
@@ -70,7 +70,7 @@
    - 可选：`com.oplus.wirelesssettings`、`com.android.settings`、`com.android.systemui`、`com.huawei.smartaudio`
 3. 在 HuaweiPods 内重启相关作用域，或重启系统蓝牙 / 重启手机。
 4. **流体云**：设置页打开「ColorOS 流体云」（已与「耳机常驻通知」拆分，可单独开关），并在系统通知设置中开启「实时提醒」；连接后约 4.5 秒、断开后约 4 秒自动收起。
-5. **A3 底部弹窗**：设置页打开「开盖底部弹窗」（默认关闭），亮屏解锁后开盖 / 取出耳机建立一次新连接即可弹出（每个连接会话只弹一次，已连接状态下重启不会弹）；如不弹，请在「ColorOS 自启动管理」放行自启动与后台活动。
+5. **A3 底部弹窗**：设置页打开「开盖底部弹窗」（默认关闭）时使用 COUI 底部卡片 + 官方耳机动画；关闭时使用 ColorOS 官方「快速设备连接」弹窗（需在 LSPosed 勾选 `com.heytap.accessory` 作用域，1.9.5-rc2 起官方弹窗同样播放官方动画）。亮屏解锁后开盖 / 取出耳机建立一次新连接即可弹出（每个连接会话只弹一次，已连接状态下重启不会弹）；如不弹，请在「ColorOS 自启动管理」放行自启动与后台活动。
 6. 如果流体云只在打开应用后出现，请在系统「自启动」中开启 HuaweiPods ColorOS，并在「应用详情 → 耗电管理」中选择「完全允许后台行为」。
 
 ## 构建

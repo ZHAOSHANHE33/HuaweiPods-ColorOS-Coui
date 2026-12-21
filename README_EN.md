@@ -24,12 +24,12 @@
 > This repository is a third-party **COUI fork** of [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS), which is based on [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods).
 > All ColorOS integration, Huawei earphone protocols, L2HC injection and model support come from the original authors. **This fork only changes UI and interaction layers.** Huge thanks to Nshpiter and ByteJuno, and to every referenced open-source project (see "Credits").
 
-## What this fork changes (1.9.7-coui)
+## What this fork changes (1.9.8-coui)
 
-- **Synced upstream 1.9.4.2**: merges every change from the upstream stable release — ColorOS 17 Control Center volume-slider long-press detail page (noise control / spatial audio), HUAWEI FreeBuds 7i four-level ANC and voice enhance fixes, 7i spatial-audio write confirmation and cross-process sync, L2HC 2.0 respecting manual codec switches in Developer Options, Fluid Cloud ANC cycle fix, official resource metadata tolerance fix (FreeClip 2 blue variant download), and reboot-first update hints.
+- **Synced upstream 1.9.5-rc2**: merges every change from the upstream pre-release — ColorOS official popup with official earphone animation (`com.heytap.accessory`, requires the Quick Device Connect scope), official animation fetching for all models (no longer gated on the bottom-popup toggle; adds FreeClip / FreeBuds Pro 4 / 4E / 5i / 6 / Pro 5 / Eyewear 2 mappings), seamless 7 s animation loop and sharpness improvements (highp EGL, CAS sharpening), full support for the original HUAWEI FreeBuds Pro, and Control Center volume detail state-sync fixes (incl. PR #26); also includes 1.9.4.3-rc1's zero-intrusion L2HC toggle and Android 17 Bluetooth `dlopen` deadlock fix.
 - **Fluid Cloud re-popup fix**: periodic background battery refresh (~15 s) re-sends the connected state; only a changed address or a missing connected device is treated as a new session now, and in-window battery updates refresh content without extending the deadline.
 
-- **COUI-Kit A3 bottom sheet**: the case-open / connect bottom popup (`BottomPopupActivity`) is rebuilt with [`io.github.itoseo:coui`](https://github.com/ItosEO/COUI-Kit) `BottomSheet` — 45dp rounded corners, drag handle, centered title + "Done" pill, green "Connected" dot, three-part battery panel (L / R / case), light & dark themes.
+- **COUI-Kit A3 bottom sheet**: the case-open / connect bottom popup (`BottomPopupActivity`) is rebuilt with [`io.github.itoseo:coui`](https://github.com/ItosEO/COUI-Kit) `BottomSheet` — 45dp rounded corners, drag handle, centered title + "Done" pill, green "Connected" dot, three-part battery panel (L / R / case); it now plays the upstream `PodConnectionArtwork` official 7 s looping animation (custom artwork wins, static image fallback when animation is unavailable), auto-dismisses after 9 s and follows light / dark themes.
 - **Independent Fluid Cloud toggle**: "ColorOS Fluid Cloud" is decoupled from the persistent earphone notification into its own switch (Settings → ColorOS Fluid Cloud), so two cards never show up together; notification delegation, settings and config storage all follow the new switch.
 - **Short Fluid Cloud prompts on connect / disconnect**: about 4.5 s on connect and about 4 s on disconnect (card shows "Disconnected · L 84%  R 79%  Case 62%"), then it collapses automatically. `ColorOsLiveAlertService` now works as a timed-dismiss service instead of polling Bluetooth state.
 - **Fluid Cloud earphone icon**: the smallIcon of Fluid Cloud connect / disconnect notifications is now a FreeClip C-bridge vector icon (`res/drawable/ic_stat_pods.xml`: acoustic ball + comfort bean + C-bridge).
@@ -38,9 +38,9 @@
 
 ## Version & release conventions
 
-- Current version: `1.9.7-coui` (versionCode `39`, based on upstream `1.9.4.2` / versionCode `38`), application ID stays `io.github.artifical0.huaweipods.coloros`.
+- Current version: `1.9.8-coui` (versionCode `42`, based on upstream `1.9.5-rc2` / versionCode `41`), application ID stays `io.github.artifical0.huaweipods.coloros`.
 - This fork is signed with the **debug keystore** (`app/debug.keystore`), which differs from the official / upstream signature: uninstall any other-signed HuaweiPods ColorOS first; later builds of this fork can be installed over each other.
-- **Release tags must use `<versionCode>-<versionName>`** (e.g. `39-1.9.7-coui`), otherwise in-app update check / changelog cannot parse them (`GitHubReleaseChecker.parseTag`). Any `.apk` asset name works; `HuaweiPods-ColorOS-COUI-edge.apk` is recommended.
+- **Release tags must use `<versionCode>-<versionName>`** (e.g. `42-1.9.8-coui`), otherwise in-app update check / changelog cannot parse them (`GitHubReleaseChecker.parseTag`). Any `.apk` asset name works; `HuaweiPods-ColorOS-COUI-edge.apk` is recommended.
 - APKs for this fork are built in the cloud with GitHub Actions (see "Build").
 
 ## Features (inherited from upstream)
@@ -52,7 +52,7 @@
 - Quick ANC, low-latency or wear-detection controls in My Devices, the module popup and Fluid Cloud; model-specific ANC levels, gestures, sound presets and EQ (including FreeBuds 7i four-level ANC / voice enhance and spatial-audio write read-back).
 - Low-battery reminders, manual model binding by Bluetooth address, in-app APK updates, release history and scope restart prompt.
 
-Supported models match upstream (20 models including **HUAWEI FreeClip 2**, FreeClip 2 Collector Edition, FreeClip, FreeBuds series, FreeArc, Huawei Eyewear). See the [upstream README](https://github.com/Nshpiter/HuaweiPods) and [ColorOS upstream README](https://github.com/ByteJuno/HuaweiPods-ColorOS) for the full matrix.
+Supported models match upstream (21 models including **HUAWEI FreeClip 2**, FreeClip 2 Collector Edition, FreeClip, FreeBuds series (incl. original FreeBuds Pro), FreeArc, Huawei Eyewear). See the [upstream README](https://github.com/Nshpiter/HuaweiPods) and [ColorOS upstream README](https://github.com/ByteJuno/HuaweiPods-ColorOS) for the full matrix.
 
 ## Requirements
 
@@ -69,7 +69,7 @@ Supported models match upstream (20 models including **HUAWEI FreeClip 2**, Free
    - Optional: `com.oplus.wirelesssettings`, `com.android.settings`, `com.android.systemui`, `com.huawei.smartaudio`
 3. Restart the scoped apps from HuaweiPods, or restart system Bluetooth / reboot.
 4. **Fluid Cloud**: enable "ColorOS Fluid Cloud" in settings (independent from "persistent earphone notification") and enable "Live alerts" in system notification settings. Prompts collapse after ~4.5 s (connect) / ~4 s (disconnect).
-5. **A3 bottom popup**: enable "Case-open bottom popup" in settings (off by default), then unlock the screen and open the case / take out the earphones to establish a new connection (once per connection session; restarting while connected won't show it). If it doesn't show, allow auto-launch and background activity in "ColorOS auto-launch settings".
+5. **A3 bottom popup**: when "Case-open bottom popup" is enabled (off by default) you get the COUI bottom sheet with the official earphone animation; when disabled, ColorOS' own Quick Device Connect popup is used (requires the `com.heytap.accessory` scope; since 1.9.5-rc2 it also plays the official animation). Unlock the screen and open the case / take out the earphones to establish a new connection (once per connection session; restarting while connected won't show it). If it doesn't show, allow auto-launch and background activity in "ColorOS auto-launch settings".
 6. If Fluid Cloud only appears after opening the app, enable auto-launch and allow all background activity for HuaweiPods ColorOS.
 
 ## Build

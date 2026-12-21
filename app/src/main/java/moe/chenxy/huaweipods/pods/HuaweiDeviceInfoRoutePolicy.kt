@@ -3,16 +3,21 @@ package moe.chenxy.huaweipods.pods
 /** 收录实机 DeviceInfo 或官方产品配置确认的 modelId；未知机型不猜测配色或身份。 */
 internal object HuaweiDeviceInfoRoutePolicy {
     private val routeByModelId = mapOf(
+        "00003C" to HuaweiDeviceRoute.HUAWEI_FREEBUDS_PRO,
         // 官方 000129.json：Hero / ZA09 / HUAWEI FreeBuds 4，尚待本机型抓包复测。
         "000129" to HuaweiDeviceRoute.HUAWEI_FREEBUDS4,
         "000141" to HuaweiDeviceRoute.HUAWEI_FREEBUDS5,
         "000145" to HuaweiDeviceRoute.HUAWEI_FREEBUDS5I,
+        "00013D" to HuaweiDeviceRoute.HUAWEI_FREEBUDS5I,
         "000169" to HuaweiDeviceRoute.HUAWEI_FREEBUDS_SE4_ANC,
         "000135" to HuaweiDeviceRoute.HUAWEI_FREEBUDS4E,
+        "000159" to HuaweiDeviceRoute.HUAWEI_FREEBUDS4E,
         "000153" to HuaweiDeviceRoute.HUAWEI_FREEBUDS6I,
         "000155" to HuaweiDeviceRoute.HUAWEI_FREEBUDS6,
+        "000161" to HuaweiDeviceRoute.HUAWEI_FREEBUDS6,
         "000149" to HuaweiDeviceRoute.HUAWEI_FREEBUDS_PRO3,
         "00016D" to HuaweiDeviceRoute.HUAWEI_FREEBUDS_PRO5,
+        "00016B" to HuaweiDeviceRoute.HUAWEI_FREEBUDS_PRO5,
         "000163" to HuaweiDeviceRoute.HUAWEI_FREEBUDS7I,
         "000174" to HuaweiDeviceRoute.HUAWEI_FREEBUDS7,
         "000167" to HuaweiDeviceRoute.HUAWEI_FREECLIP2,

@@ -23,6 +23,7 @@ internal object HuaweiSharedControlHost {
         writeLowLatencyVerified: (Boolean, () -> Boolean, (FreeClip2LowLatencyResult) -> Unit) -> Unit =
             { _, _, complete -> complete(FreeClip2LowLatencyResult(null, false)) },
         write7iSpatial: (FreeClip2SpatialAudioMode, Long, (FreeClip2SpatialAudioMode?) -> Unit) -> Unit,
+        onEqualizerConfirmed: (HuaweiEqualizerState) -> Unit = {},
         stillCurrent: () -> Boolean,
     ) {
         val nonce = intent.getStringExtra("nonce")
@@ -44,9 +45,32 @@ internal object HuaweiSharedControlHost {
                 addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             })
         }
+        if (operation == HuaweiSharedControlPolicy.CODEC_READ) {
+            if (!route.isSupported || !stillCurrent()) return reply(null)
+            return reply(currentA2dpCodec(context, device)?.encodeToByteArray())
+        }
         val deadline = intent.getLongExtra("deadline_elapsed", -1L)
         val now = SystemClock.elapsedRealtime()
         val validDeadline = deadline > now && deadline - now <= 8_000L
+        val pro = ProSetting.resolve(route, operation)
+        if (pro != null) {
+            if (!validDeadline || !stillCurrent()) return reply(null)
+            val write = if (intent.hasExtra("pro_value")) {
+                pro.write(intent.getIntExtra("pro_value", -1)) ?: return reply(null)
+            } else null
+            // Serialize the write and fresh readback with the system battery / ANC connection.
+            HuaweiL2capAncController.requestRawPacketOnce(
+                context, device, route, pro.query(), "original Pro $operation",
+                keepSocket = true,
+                discardBufferedInput = true,
+                writeBeforeQuery = write,
+                shouldWrite = { stillCurrent() && SystemClock.elapsedRealtime() < deadline },
+                responseComplete = { pro.read(it) != null },
+                onComplete = { if (!it) reply(null) },
+                onResponse = { response -> reply(pro.read(response)?.let { byteArrayOf(it.toByte()) }) },
+            )
+            return
+        }
         if (operation == HuaweiSharedControlPolicy.FREEBUDS7I_SPATIAL_SET) {
             val mode = FreeClip2SpatialAudioMode.fromExtraValue(
                 intent.getStringExtra(HuaweiPodsAction.EXTRA_HUAWEI_SPATIAL_MODE),
@@ -89,16 +113,26 @@ internal object HuaweiSharedControlHost {
                     HuaweiSharedControlPolicy.verifiedResponse(operation, it, presetId, enabled, name, gains)
                 },
                 onComplete = { if (!it) reply(null) },
-                onResponse = {
-                    reply(it.takeIf { response ->
-                        HuaweiSharedControlPolicy.verifiedResponse(operation, response, presetId, enabled, name, gains)
-                    })
+                onResponse = { response ->
+                    val confirmed = response.takeIf {
+                        HuaweiSharedControlPolicy.verifiedResponse(operation, it, presetId, enabled, name, gains)
+                    }
+                    reply(confirmed)
+                    if (confirmed != null && route == HuaweiDeviceRoute.HUAWEI_FREEBUDS6I &&
+                        (operation == HuaweiSharedControlPolicy.EQ_PRESET ||
+                            operation == HuaweiSharedControlPolicy.EQ_CUSTOM) && stillCurrent()
+                    ) {
+                        HuaweiEqualizerCodec.parseState(confirmed)?.let(onEqualizerConfirmed)
+                    }
                 },
             )
         }
-        if (operation == HuaweiSharedControlPolicy.EQ_READ || operation == HuaweiSharedControlPolicy.WIND_READ) {
+        if (HuaweiSharedControlPolicy.isRead(operation)) {
             readState()
         } else {
+            if (!stillCurrent() || ((operation == HuaweiSharedControlPolicy.QUALITY_SET ||
+                    operation == HuaweiSharedControlPolicy.DUAL_SET) && !intent.hasExtra("enabled"))
+            ) return reply(null)
             val packet = HuaweiSharedControlPolicy.write(route, operation, presetId, name, gains, enabled)
             if (packet == null) {
                 reply(null)
