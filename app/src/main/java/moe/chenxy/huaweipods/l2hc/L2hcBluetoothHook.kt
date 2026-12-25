@@ -19,6 +19,7 @@ import moe.chenxy.huaweipods.broadcast.HuaweiPodsBroadcastTrustPolicy
 import moe.chenxy.huaweipods.config.ConfigManager
 import moe.chenxy.huaweipods.hook.HookContext
 import moe.chenxy.huaweipods.hook.Log
+import moe.chenxy.huaweipods.hook.findA2dpConnectionCallback
 import moe.chenxy.huaweipods.utils.miuiStrongToast.data.HuaweiPodsAction
 import moe.chenxy.huaweipods.utils.miuiStrongToast.data.addHuaweiPodsAction
 
@@ -206,12 +207,6 @@ object L2hcBluetoothHook : HookContext() {
     private fun hookA2dpService() {
         runCatching {
             val serviceClass = findClass("com.android.bluetooth.a2dp.A2dpService")
-            val connectionMethod = serviceClass.getDeclaredMethod(
-                "onConnectionStateChangedFromNative",
-                BluetoothDevice::class.java,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-            ).apply { isAccessible = true }
             val codecMethod = serviceClass.getDeclaredMethod(
                 "codecConfigUpdated",
                 BluetoothDevice::class.java,
@@ -219,11 +214,33 @@ object L2hcBluetoothHook : HookContext() {
                 Boolean::class.javaPrimitiveType,
             ).apply { isAccessible = true }
 
-            hookBefore(connectionMethod) {
-                instance?.let { cachedA2dpService = it }
-                val device = args.getOrNull(0) as? BluetoothDevice ?: return@hookBefore
-                val state = (args.getOrNull(1) as? Int) ?: return@hookBefore
-                onConnectionState(device, state)
+            // ColorOS 17 dispatches A2DP state changes through handleConnectionStateChanged
+            // (device, fromState, toState); onConnectionStateChangedFromNative is not reliably
+            // invoked, so prefer the real callback and fall back to the native entry point.
+            val connectionCallback = runCatching {
+                findA2dpConnectionCallback(serviceClass, BluetoothDevice::class.java)
+            }.getOrNull()
+            if (connectionCallback != null) {
+                hookAfter(connectionCallback) {
+                    instance?.let { cachedA2dpService = it }
+                    val device = args.getOrNull(0) as? BluetoothDevice ?: return@hookAfter
+                    val fromState = (args.getOrNull(1) as? Int) ?: return@hookAfter
+                    val state = (args.getOrNull(2) as? Int) ?: return@hookAfter
+                    if (state != fromState) onConnectionState(device, state)
+                }
+            } else {
+                val connectionMethod = serviceClass.getDeclaredMethod(
+                    "onConnectionStateChangedFromNative",
+                    BluetoothDevice::class.java,
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                ).apply { isAccessible = true }
+                hookBefore(connectionMethod) {
+                    instance?.let { cachedA2dpService = it }
+                    val device = args.getOrNull(0) as? BluetoothDevice ?: return@hookBefore
+                    val state = (args.getOrNull(1) as? Int) ?: return@hookBefore
+                    onConnectionState(device, state)
+                }
             }
             hookAfter(codecMethod) {
                 instance?.let { cachedA2dpService = it }
