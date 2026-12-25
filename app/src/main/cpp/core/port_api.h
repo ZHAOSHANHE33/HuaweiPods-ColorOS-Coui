@@ -40,6 +40,9 @@ unsigned l2hc_construct_system();
 unsigned l2hc_constructs();
 int l2hc_enabled();
 unsigned reinit_calls();
+unsigned vendor_init_calls();
+unsigned vendor_index_calls();
+unsigned vendor_valid_calls();
 
 using HookFn = int (*)(void*, void*, void**);
 using UnhookFn = int (*)(void*);

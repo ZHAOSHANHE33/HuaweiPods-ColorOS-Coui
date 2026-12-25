@@ -45,6 +45,7 @@ constexpr uint16_t kMaxEchoPayload = 512;
 
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_installed{false};
+int g_echo_symbols_found = 0;
 std::atomic<uint8_t> g_next_sig_id{1};
 
 OplusEchoCmdCb original_oplus_echo_cmd = nullptr;
@@ -353,6 +354,7 @@ bool install(const port::StackApi& stack) {
     };
     constexpr size_t kQueryCount = sizeof(queries) / sizeof(queries[0]);
     size_t found = port::resolve_symbols(stack.image, stack.base, queries, kQueryCount);
+    g_echo_symbols_found = static_cast<int>(found);
     port::info("echo_symbols", static_cast<int>(found), static_cast<int>(kQueryCount));
 
     if (echo_cmd_target && send_rsp_target && build_hdr_target && send_pkts_target && find_lcb_target) {
@@ -400,6 +402,11 @@ void set_enabled(bool enabled) {
 }
 
 bool is_enabled() { return g_enabled.load(std::memory_order_relaxed); }
+
+bool echo_installed() { return g_installed.load(std::memory_order_acquire); }
+int echo_symbols_found() { return g_echo_symbols_found; }
+bool echo_cmd_hooked() { return original_oplus_echo_cmd != nullptr; }
+bool echo_conn_hooked() { return original_conn_cb != nullptr; }
 
 }  // namespace echo
 }  // namespace l2hc

@@ -28,6 +28,12 @@ void start_sdp_forge();
 void set_enabled(bool enabled);
 bool is_enabled();
 
+// Diagnostics for the module stats line.
+bool echo_installed();
+int echo_symbols_found();
+bool echo_cmd_hooked();
+bool echo_conn_hooked();
+
 }  // namespace echo
 }  // namespace l2hc
 

@@ -25,9 +25,10 @@
 > 本仓库是 [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS) 的第三方 **COUI 改造分支**，其上游为 [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods)。
 > 全部 ColorOS 适配、华为耳机协议、L2HC 注入与机型支持都来自两位原作者，**本分支只做界面与交互层的改造**。感谢 Nshpiter 与 ByteJuno 的开源工作，也感谢所有被参考的开源项目（详见文末「致谢」）。
 
-## 本版改造内容（1.9.12-coui）
+## 本版改造内容（1.9.13-coui）
 
 - **同步上游 1.9.5-rc3**：合并上游最新测试版改动——流体云收起时的小图标改用当前设备的通知图片（图片不可用时回退；本分支回退保留 COUI D1 耳夹图标 `ic_stat_pods`），佩戴检测除电量查询外也会从其他蓝牙查询回包与查询前积压数据读取摘戴状态并忽略未知值，附带上游只读诊断脚本 `tools/check-media-route.ps1`。
+- **定位 L2HC 可选中但仍回退 AAC 的原因**：1.9.12 日志显示 `local=[17, 19, 18, 4, 3, 2, 1, 0]`（L2HC 已进本地能力列表）、`sysup=0/6 ours=6`（强制覆盖生效），但 `selectable=[1, 0]`——说明耳机端没有通告 L2HC。耳机在 AVDTP 前会查手机 SDP 的 `0xFE35` 华为 TWS 记录，查不到就只报 SBC/AAC；该记录由 `l2c_sdp_forge` 写入。本次把 SDP 伪造与 echo 挂钩状态暴露到 `stats`（`sdp=?/3 rdy=? done=? try=? h=? esym=? cmd=? conn=?`），并加入 `vcap / vidx / vval` 统计本地 SEP 能力通告调用，同时把 SDP 伪造重试窗口从 12 秒延长到 30 秒，便于定位是 SDP 记录没写入还是 SEP 没通告。
 - **修复 L2HC 在 `A2dpCodecs::init()` 中被 collision 保护跳过**：日志显示 `init=6/1 sup=6/6 cons=6 en=1`——`init()` 跑了 6 次、L2HC 每次都被构造且 `is_supported` 为 true，但 `selectable` 仍没有 17。原因是 ColorOS 17 MTK 把槽位 17 标记为系统已支持（`system_supports(17)=true`），`Factory` 的 collision 保护把构造让回给系统自带 codec，我们的 L2HC 实际没进列表。现在强制用 L2HC 覆盖槽位 17（忽略 collision），并在 `stats` 增加 `sysup / ours / sys` 计数、日志打印 `local=` 本地能力列表，便于确认覆盖是否生效。
 - **修复 L2HC 注册错过 `A2dpCodecs::init` 的时序问题（MTK 平台）**：新日志显示 native 栈已安装成功（`installed=1 syms=14 bound=1 tried=1 path=/system/lib64/libbluetooth_jni.so`），但 `selectable` 仍是 `[1, 0]`（只有 AAC/SBC）——说明 native 安装发生在蓝牙栈 `A2dpCodecs::init()` 之后，L2HC 没进入本地编码器列表。修复：`library_loaded` 在 `libbluetooth_jni.so` 加载瞬间就安装（不再等 `is_module_enabled()`），尽量赶在 `init()` 之前；若仍错过，在 A2DP `CONNECTING` 或自动选码发现无 L2HC 时，反射拿到存活的 `A2dpCodecs` 对象重新执行 `init()`（优先 Java `init()`，回退 `mNativeCodecs` 指针调 native re-init），把 L2HC 补注册进列表；`stats` 新增 `init / sup / cons / en / rein` 诊断字段，可直接看出 `init()` 是否被调用、L2HC 是否通过 supports 并被构造。
 - **修复 L2HC 原生栈注入未生效（`installed=0 syms=0`）**：日志显示 native 层从未把 L2HC 注册进蓝牙 A2DP 栈，导致 `selectable` 只有 `[AAC, SBC]`、自动选码永远跳过。修复：`native_init` 拿到 LSPosed native hook API 后立即尝试安装（不等 `nativeSetEnabled`，避免错过 `A2dpCodecs::init`）；`install()` 不再被 `is_module_enabled()` 挡在 native_init 时机；Java 侧在 `onHook` 后按 250ms 间隔重试安装（最多 10 秒），连接时再兜底一次；进程名判定放宽为前缀匹配。同时在 `stats` 中增加 `hook / tried / missing / path` 诊断字段，并在日志里输出蓝牙进程实际加载的 `*bluetooth*.so` 路径，便于定位 MTK 平台符号差异。
@@ -44,9 +45,9 @@
 
 ## 版本与发布约定
 
-- 当前版本：`1.9.12-coui`（versionCode `46`，基于上游 `1.9.5-rc2` / versionCode `41`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
+- 当前版本：`1.9.13-coui`（versionCode `47`，基于上游 `1.9.5-rc2` / versionCode `41`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
 - 本分支使用 **debug keystore 签名**（`app/debug.keystore`），与官方版 / 上游签名不同：若手机上已安装其他签名的 HuaweiPods ColorOS，请**先卸载再安装本版**；之后本分支内可直接覆盖升级。
-- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `46-1.9.12-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
+- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `47-1.9.13-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
 - 本分支的 APK 由 GitHub Actions 云端构建（见「构建」）。
 
 ## 主要功能（继承自上游）

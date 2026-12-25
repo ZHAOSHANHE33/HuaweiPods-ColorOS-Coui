@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "l2c_echo_hook.h"
+#include "l2c_sdp_forge.h"
 #include "l2hc_codec_state.h"
 #include "l2hc_interface.h"
 #include "l2hc_vendor.h"
@@ -116,10 +117,12 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, j
 
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[1024];
+    char buf[1792];
     snprintf(buf, sizeof(buf),
              "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
-             "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u",
+             "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u "
+             "vcap=%u vidx=%u vval=%u "
+             "sdp=%d/3 rdy=%d done=%d try=%u h=%u esym=%d cmd=%d conn=%d",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -139,6 +142,17 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              port::l2hc_construct_ours(),
              port::l2hc_construct_system(),
              port::l2hc_enabled(),
-             port::reinit_calls());
+             port::reinit_calls(),
+             port::vendor_init_calls(),
+             port::vendor_index_calls(),
+             port::vendor_valid_calls(),
+             l2hc::echo::sdp_symbols_found(),
+             l2hc::echo::sdp_is_ready() ? 1 : 0,
+             l2hc::echo::sdp_is_done() ? 1 : 0,
+             l2hc::echo::sdp_trigger_attempts(),
+             l2hc::echo::sdp_last_handle(),
+             l2hc::echo::echo_symbols_found(),
+             l2hc::echo::echo_cmd_hooked() ? 1 : 0,
+             l2hc::echo::echo_conn_hooked() ? 1 : 0);
     return env->NewStringUTF(buf);
 }

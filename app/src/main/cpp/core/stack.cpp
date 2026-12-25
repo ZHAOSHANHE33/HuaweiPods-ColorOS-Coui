@@ -50,6 +50,9 @@ unsigned g_l2hc_construct_system;
 unsigned g_l2hc_constructs;
 int g_l2hc_enabled = -1;
 unsigned g_reinit_calls;
+unsigned g_vendor_init_calls;
+unsigned g_vendor_index_calls;
+unsigned g_vendor_valid_calls;
 
 Hook hook;
 Unhook unhook;
@@ -192,18 +195,21 @@ VendorDispatch dispatch({system_index, system_valid, system_init_capability,
 
 int32_t route_index(const uint8_t* codec) {
     if (!is_module_enabled()) return system_index(codec);
+    if (codec_for_info(codec)) __atomic_fetch_add(&g_vendor_index_calls, 1U, __ATOMIC_RELAXED);
     int32_t result = dispatch.source_index(codec);
     if (codec_for_info(codec) && logs_left(&vendor_logs)) info("vendor_source_index", result, 0);
     return result;
 }
 bool route_valid(const uint8_t* codec) {
     if (!is_module_enabled()) return system_valid(codec);
+    if (codec_for_info(codec)) __atomic_fetch_add(&g_vendor_valid_calls, 1U, __ATOMIC_RELAXED);
     bool result = dispatch.source_valid(codec);
     if (codec_for_info(codec) && logs_left(&vendor_logs)) info("vendor_valid", result, codec[9]);
     return result;
 }
 bool route_init_capability(int32_t index, void* capability) {
     if (!is_module_enabled()) return system_init_capability(index, capability);
+    if (codec_for_index(index)) __atomic_fetch_add(&g_vendor_init_calls, 1U, __ATOMIC_RELAXED);
     bool result = dispatch.init_capability(index, capability);
     if (codec_for_index(index) && logs_left(&vendor_logs)) info("vendor_sep_capability", result, index);
     return result;
@@ -797,6 +803,9 @@ unsigned l2hc_construct_system() { return __atomic_load_n(&g_l2hc_construct_syst
 unsigned l2hc_constructs() { return __atomic_load_n(&g_l2hc_constructs, __ATOMIC_RELAXED); }
 int l2hc_enabled() { return __atomic_load_n(&g_l2hc_enabled, __ATOMIC_RELAXED); }
 unsigned reinit_calls() { return __atomic_load_n(&g_reinit_calls, __ATOMIC_RELAXED); }
+unsigned vendor_init_calls() { return __atomic_load_n(&g_vendor_init_calls, __ATOMIC_RELAXED); }
+unsigned vendor_index_calls() { return __atomic_load_n(&g_vendor_index_calls, __ATOMIC_RELAXED); }
+unsigned vendor_valid_calls() { return __atomic_load_n(&g_vendor_valid_calls, __ATOMIC_RELAXED); }
 
 bool is_stack_installed() { return __atomic_load_n(&g_stack_installed, __ATOMIC_RELAXED); }
 int resolved_symbol_count() { return __atomic_load_n(&g_resolved_count, __ATOMIC_RELAXED); }

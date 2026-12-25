@@ -33,6 +33,13 @@ bool sdp_forge_start_early();
 // 在第一帧 Hiecho 到来时调用。返回 true 表示记录已经写进数据库。
 bool sdp_forge_trigger();
 
+// Diagnostics for the module stats line.
+int sdp_symbols_found();
+bool sdp_is_ready();
+bool sdp_is_done();
+unsigned sdp_trigger_attempts();
+uint32_t sdp_last_handle();
+
 }  // namespace echo
 }  // namespace l2hc
 
