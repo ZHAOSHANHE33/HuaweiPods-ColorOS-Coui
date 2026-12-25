@@ -20,12 +20,13 @@ class L2hcAutoSelectPolicyTest {
         val addrA = "AA:BB:CC:DD:EE:01"
         val addrB = "AA:BB:CC:DD:EE:02"
 
-        // Manual switch to AAC (codecType = 1) suppresses only that device.
+        // Manual switch from L2HC to AAC (codecType = 1) suppresses only that device.
         policy.onExternalCodecPreference(
             address = addrA,
             codecType = 1,
             hasExtendedCodecType = false,
             isL2hc = false,
+            wasOnL2hc = true,
         )
         assertTrue(policy.isSuppressed(addrA))
         assertTrue(policy.isSuppressed(addrA.lowercase()))
@@ -46,6 +47,7 @@ class L2hcAutoSelectPolicyTest {
             codecType = 0,
             hasExtendedCodecType = false,
             isL2hc = false,
+            wasOnL2hc = true,
         )
         assertTrue(policy.isSuppressed(addrA))
         policy.onExternalCodecPreference(
@@ -57,13 +59,30 @@ class L2hcAutoSelectPolicyTest {
         assertFalse(policy.isSuppressed(addrA))
 
         // Disconnect and clearAll clean up suppression.
-        policy.onExternalCodecPreference(addrA, codecType = 1, hasExtendedCodecType = false, isL2hc = false)
-        policy.onExternalCodecPreference(addrB, codecType = 1, hasExtendedCodecType = false, isL2hc = false)
+        policy.onExternalCodecPreference(addrA, codecType = 1, hasExtendedCodecType = false, isL2hc = false, wasOnL2hc = true)
+        policy.onExternalCodecPreference(addrB, codecType = 1, hasExtendedCodecType = false, isL2hc = false, wasOnL2hc = true)
         policy.onDisconnected(addrA.lowercase())
         assertFalse(policy.isSuppressed(addrA))
         assertTrue(policy.isSuppressed(addrB))
         policy.clearAll()
         assertFalse(policy.isSuppressed(addrB))
+    }
+
+    @Test
+    fun `external AAC preference while connection is already on AAC does not suppress auto-L2HC`() {
+        val policy = L2hcAutoSelectPolicy()
+        val addr = "AA:BB:CC:DD:EE:03"
+
+        // Settings / developer options pages may re-write the currently active AAC codec
+        // while merely displaying it. Since we were not on L2HC, this is not a manual switch.
+        policy.onExternalCodecPreference(
+            address = addr,
+            codecType = 1,
+            hasExtendedCodecType = false,
+            isL2hc = false,
+            wasOnL2hc = false,
+        )
+        assertFalse(policy.isSuppressed(addr))
     }
 
     @Test

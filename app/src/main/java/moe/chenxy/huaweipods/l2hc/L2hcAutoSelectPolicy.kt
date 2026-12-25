@@ -20,18 +20,25 @@ internal fun shouldLoadL2hcHooks(l2hcEnabled: Boolean): Boolean = l2hcEnabled
 internal class L2hcAutoSelectPolicy {
     private val suppressedAddresses = ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * [wasOnL2hc] must be true only when the active codec was L2HC right before this external
+     * preference arrived. Systems / settings UIs may re-write the currently active codec (e.g.
+     * AAC) while merely displaying the codec page; that is not a manual switch and must not
+     * suppress auto-select.
+     */
     fun onExternalCodecPreference(
         address: String?,
         codecType: Int,
         hasExtendedCodecType: Boolean,
         isL2hc: Boolean,
+        wasOnL2hc: Boolean = false,
     ) {
         val normalized = normalizeAddress(address) ?: return
         when {
             isL2hc -> suppressedAddresses.remove(normalized)
             codecType == L2HC_SOURCE_CODEC_TYPE_INVALID && !hasExtendedCodecType ->
                 suppressedAddresses.remove(normalized)
-            else -> suppressedAddresses.add(normalized)
+            wasOnL2hc -> suppressedAddresses.add(normalized)
         }
     }
 

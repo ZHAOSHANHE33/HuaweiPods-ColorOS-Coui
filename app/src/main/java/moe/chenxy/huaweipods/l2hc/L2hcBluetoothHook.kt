@@ -245,16 +245,21 @@ object L2hcBluetoothHook : HookContext() {
                         ?: return@hookBefore
                     val config = args.getOrNull(1) as? BluetoothCodecConfig ?: return@hookBefore
                     val isL2hc = L2hcConstants.matches(config)
+                    val wasOnL2hc = runCatching {
+                        codecStatus(device)?.codecConfig?.let { L2hcConstants.matches(it) } == true
+                    }.getOrDefault(false)
                     autoSelectPolicy.onExternalCodecPreference(
                         address = device.address,
                         codecType = config.codecType,
                         hasExtendedCodecType = L2hcConstants.extendedCodecType(config) != null,
                         isL2hc = isL2hc,
+                        wasOnL2hc = wasOnL2hc,
                     )
                     Log.i(
                         TAG,
                         "external codec preference addr=${device.address} codecType=${config.codecType} " +
-                            "isL2hc=$isL2hc suppressed=${autoSelectPolicy.isSuppressed(device.address)}",
+                            "isL2hc=$isL2hc wasOnL2hc=$wasOnL2hc " +
+                            "suppressed=${autoSelectPolicy.isSuppressed(device.address)}",
                     )
                 }
             }.onFailure {
@@ -267,6 +272,7 @@ object L2hcBluetoothHook : HookContext() {
 
     private fun onConnectionState(device: BluetoothDevice, state: Int) {
         val addr = device.address
+        Log.i(TAG, "A2DP state addr=$addr state=$state")
         if (state == BluetoothProfile.STATE_DISCONNECTED) {
             lastSeenRate.remove(addr)
             reconfigObserving.remove(addr)
@@ -292,7 +298,7 @@ object L2hcBluetoothHook : HookContext() {
             return
         }
         if (state != BluetoothProfile.STATE_CONNECTED) return
-        listOf(500L, 1500L, 3500L).forEach { delay ->
+        listOf(500L, 1500L, 3500L, 6000L, 9000L).forEach { delay ->
             mainHandler.postDelayed({
                 if (acceptingCallbacks.get()) {
                     trySelectL2hc(device, "conn+$delay")
@@ -410,22 +416,54 @@ object L2hcBluetoothHook : HookContext() {
     }
 
     private fun trySelectL2hc(device: BluetoothDevice, reason: String) {
-        if (!ConfigManager.l2hcEnabled()) return
-        if (autoSelectPolicy.isSuppressed(device.address)) return
+        if (!ConfigManager.l2hcEnabled()) {
+            Log.d(TAG, "select skipped reason=$reason: disabled")
+            return
+        }
+        if (autoSelectPolicy.isSuppressed(device.address)) {
+            Log.d(TAG, "select skipped reason=$reason addr=${device.address}: suppressed")
+            return
+        }
         runCatching {
-            val status = codecStatus(device) ?: return
+            val status = codecStatus(device)
+            if (status == null) {
+                Log.i(TAG, "select skipped reason=$reason addr=${device.address}: no codec status")
+                return
+            }
             val selectable = status.codecsSelectableCapabilities
-            val l2hcCandidate = selectable.firstOrNull { L2hcConstants.matches(it) } ?: return
+            val l2hcCandidate = selectable.firstOrNull { L2hcConstants.matches(it) }
+            if (l2hcCandidate == null) {
+                Log.i(
+                    TAG,
+                    "select skipped reason=$reason addr=${device.address}: L2HC not selectable " +
+                        "selectable=${selectable.map { it.codecType }}",
+                )
+                return
+            }
             val hasSbc = selectable.any { it.codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC }
-            if (!hasSbc) return
+            if (!hasSbc) {
+                Log.i(TAG, "select skipped reason=$reason addr=${device.address}: SBC not selectable")
+                return
+            }
             val current = status.codecConfig
-            if (L2hcConstants.matches(current)) return
+            if (L2hcConstants.matches(current)) {
+                Log.d(TAG, "select skipped reason=$reason addr=${device.address}: already L2HC")
+                return
+            }
 
             val addr = device.address
             val now = System.currentTimeMillis()
             val prev = lastSelectAt[addr]
-            if (prev != null && now - prev < 1500L) return
+            if (prev != null && now - prev < 1500L) {
+                Log.d(TAG, "select skipped reason=$reason addr=$addr: throttled")
+                return
+            }
             lastSelectAt[addr] = now
+            Log.i(
+                TAG,
+                "selecting L2HC reason=$reason addr=$addr current=${current?.codecType} " +
+                    "selectable=${selectable.map { it.codecType }}",
+            )
 
             val selectedBit = sampleRateBit(configuredRateHz())
             mainHandler.post {
@@ -439,6 +477,8 @@ object L2hcBluetoothHook : HookContext() {
                     Log.w(TAG, "auto-select L2HC failed reason=$reason", it)
                 }
             }
+        }.onFailure {
+            Log.w(TAG, "try select L2HC failed reason=$reason", it)
         }
     }
 
