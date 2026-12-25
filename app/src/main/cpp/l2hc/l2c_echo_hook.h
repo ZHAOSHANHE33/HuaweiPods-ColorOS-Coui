@@ -49,6 +49,7 @@ unsigned echo_audio_cap_sent();
 unsigned echo_audio_cap_tries();
 unsigned echo_desc_tries();
 unsigned echo_desc_sent();
+unsigned echo_bd_fixed();
 int echo_caps_hex(char* out, size_t cap);
 
 }  // namespace echo

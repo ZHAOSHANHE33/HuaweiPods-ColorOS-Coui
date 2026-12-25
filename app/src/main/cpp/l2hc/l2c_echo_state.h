@@ -39,6 +39,7 @@ struct Link {
     bool sent_caps;      // 我们已经主动发出自己的 msgid 45 请求
     uint8_t caps[13];    // 对端上报的音频能力（扁平化）
     bool has_caps;       // 对端的能力值是有效的（否则用抓包得到的默认值）
+    void* lcb;           // 最近一次该链路 echo 帧的 LCB，直发时绕过地址反查
 };
 
 class State {
@@ -47,7 +48,10 @@ public:
 
     // 为这个地址查找或创建槽位。过期会话（空闲 > kIdleMs）会重置，
     // 避免「negotiated」标志在一次重连后依然残留。
-    Link* link(const uint8_t bd[6], bool create, uint32_t now_ms);
+    Link* link(const uint8_t bd[6], bool create, uint32_t now_ms, void* lcb = nullptr);
+    // 连接回调给出的是真实 RawAddress；echo 帧里从 LCB 偏移猜出来的地址可能不准。
+    void note_connected_bd(const uint8_t bd[6]);
+    const uint8_t* resolve_bd(const uint8_t guess[6]) const;
 
     // 物理断连后只清握手状态，保留 bd/used/last_ms。
     // 否则摘戴间隔 < kIdleMs 时，断连前后的 Echo 帧会共用同一套
@@ -95,6 +99,8 @@ public:
 private:
     static bool bd_eq(const uint8_t* a, const uint8_t* b);
     Link links_[kMaxLinks];
+    uint8_t conn_bd_[6];
+    bool has_conn_bd_;
     Link* recent_neg_;
     struct { uint16_t crc; uint16_t len; } own_[kTxRing];
     unsigned own_n_;

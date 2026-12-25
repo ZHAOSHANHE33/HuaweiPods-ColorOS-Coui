@@ -74,6 +74,7 @@ unsigned g_audio_cap_sent;
 unsigned g_audio_cap_tries;
 unsigned g_desc_tries;
 unsigned g_desc_sent;
+unsigned g_bd_fixed;
 unsigned int s_sid_logs;
 unsigned int s_echo_logs;
 unsigned int s_at_logs;
@@ -117,11 +118,18 @@ bool send_request(const uint8_t* bd, const uint8_t* frame, int len) {
     return send_request_lcb(lcb, frame, len);
 }
 
+// 当前帧的 lcb 一定有效，直发可以绕开 lcb+0x38 猜地址不准导致的反查失败。
+bool send_link(Link* lk, const uint8_t* frame, int len, bool use_lcb) {
+    if (!lk || len <= 0) return false;
+    if (use_lcb && lk->lcb) return send_request_lcb(lk->lcb, frame, len);
+    return send_request(lk->bd, frame, len);
+}
+
 void cap_send(Link* lk, uint8_t* buf, size_t cap) {
     if (!lk || !buf) return;
     const int len = build_cap_request(buf, cap);
     if (len <= 0) return;
-    if (!send_request(lk->bd, buf, len)) return;
+    if (!send_link(lk, buf, len, true)) return;
     ++lk->cap_asks;
     port::info("echo_cap_sent", len, static_cast<int>(lk->cap_asks));
 }
@@ -133,7 +141,7 @@ void adv_send(Link* lk) {
     value[0] = 2;
     const int len = build_msgid_frame(kSvcPairConn, kCmdSevAdv, kMsgSevAdv,
                                       value, sizeof(value), s_out, sizeof(s_out));
-    if (len > 0) send_request(lk->bd, s_out, len);
+    if (len > 0) send_link(lk, s_out, len, true);
 }
 
 void acct_send(Link* lk) {
@@ -143,24 +151,24 @@ void acct_send(Link* lk) {
     value[0] = 4;
     const int len = build_msgid_frame(kSvcPairConn, kCmdAcctHash, kMsgAcctHash,
                                       value, sizeof(value), s_out, sizeof(s_out));
-    if (len > 0) send_request(lk->bd, s_out, len);
+    if (len > 0) send_link(lk, s_out, len, true);
 }
 
-void audio_cap_req_send(Link* lk);
+void audio_cap_req_send(Link* lk, bool use_lcb = true);
 
-void desc_send(Link* lk) {
+void desc_send(Link* lk, bool use_lcb = true) {
     if (!lk || lk->sent_desc) return;
     const int len = build_desc_request(s_out, sizeof(s_out), kDescMode);
     if (len <= 0) return;
     __atomic_fetch_add(&g_desc_tries, 1U, __ATOMIC_RELAXED);
-    if (!send_request(lk->bd, s_out, len)) return;
+    if (!send_link(lk, s_out, len, use_lcb)) return;
     lk->sent_desc = true;
     __atomic_fetch_add(&g_desc_sent, 1U, __ATOMIC_RELAXED);
     port::info("echo_desc_sent", len, kMsgDeviceDesc);
     adv_send(lk);
     acct_send(lk);
     // 华为真机在设备描述之后才接受音频能力交换（msgid 45），把两步串起来。
-    audio_cap_req_send(lk);
+    audio_cap_req_send(lk, use_lcb);
 }
 
 void desc_tick(Link* lk) {
@@ -173,16 +181,17 @@ void desc_tick(Link* lk) {
         // 链路 / 同一帧序列上。只要本链路通告了 SID 9 就发设备描述，不再要求
         // cap_acked；SID 未到齐也不锁死 sent_desc，后续帧仍可补发。
         if (has9) {
-            desc_send(lk);
+            desc_send(lk, true);
             return;
         }
     }
     // 跨链路兜底：汇总状态里已有 SID 9，但当前帧属于另一条链路时补发。
+    // 兜底链路的 lcb 可能已过期，只走按真实地址反查的安全路径。
     Link* pending = state.find_desc_pending();
-    if (pending) desc_send(pending);
+    if (pending) desc_send(pending, false);
 }
 
-void audio_cap_req_send(Link* lk) {
+void audio_cap_req_send(Link* lk, bool use_lcb) {
     if (!lk || lk->sent_caps) return;
     lk->sent_caps = true;
     __atomic_fetch_add(&g_audio_cap_tries, 1U, __ATOMIC_RELAXED);
@@ -190,7 +199,7 @@ void audio_cap_req_send(Link* lk) {
     memcpy(caps, lk->has_caps ? lk->caps : kAudioCapDefault, sizeof(caps));
     const int len = build_audio_cap_request(s_out, sizeof(s_out), caps);
     if (len > 0) {
-        if (send_request(lk->bd, s_out, len))
+        if (send_link(lk, s_out, len, use_lcb))
             __atomic_fetch_add(&g_audio_cap_sent, 1U, __ATOMIC_RELAXED);
         port::info("echo_audiocap_sent", len, lk->has_caps ? 1 : 0);
     }
@@ -203,7 +212,10 @@ void note_peer_sids(Link* lk, const uint8_t* value, size_t vl) {
 }
 
 bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data, uint16_t len) {
-    const uint8_t* bd = static_cast<const uint8_t*>(lcb) + kLcbBdAddrOffset;
+    const uint8_t* guess_bd = static_cast<const uint8_t*>(lcb) + kLcbBdAddrOffset;
+    const uint8_t* bd = state.resolve_bd(guess_bd);
+    if (memcmp(bd, guess_bd, 6) != 0)
+        __atomic_fetch_add(&g_bd_fixed, 1U, __ATOMIC_RELAXED);
 
     if (data[0] == kReqMagic && state.is_own_echo(data, len)) {
         port::info("echo_own_dropped", id, len);
@@ -215,7 +227,7 @@ bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data,
         if (state.rsp_total() < 40)
             port::info("echo_rx_rsp", (data[1] << 8) | data[2], len);
         state.note_rsp();
-        Link* lk = state.link(bd, true, now_ms());
+        Link* lk = state.link(bd, true, now_ms(), lcb);
 
         if (lk && data[1] == kSvcServiceCap && data[2] == kCmdServiceCap) {
             const size_t plen = static_cast<size_t>(len) - 5;
@@ -245,7 +257,7 @@ bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data,
     if (cmd_code == kL2capCmdEchoReq && data[0] == kReqMagic) {
         if (state.req_total() < 40)
             port::info("echo_rx_req", (data[0] << 8) | data[1], (data[2] << 8) | (len & 0xFF));
-        Link* lk = state.link(bd, true, now_ms());
+        Link* lk = state.link(bd, true, now_ms(), lcb);
         if (lk) {
             lk->seen = true;
             ++lk->req;
@@ -330,6 +342,7 @@ void hook_conn_cb(uint8_t handle, const void* addr, uint8_t event, void* ctrl,
                 port::info("echo_reset_on_disconnect", scb_index, event);
             } else {
                 state.reset_handshake(bd);
+                state.note_connected_bd(bd);
                 port::info("echo_reset_on_connect", scb_index, event);
                 sdp_forge_trigger();
                 Link* lk = state.link(bd, true, now_ms());
@@ -438,6 +451,7 @@ unsigned echo_audio_cap_sent() { return __atomic_load_n(&g_audio_cap_sent, __ATO
 unsigned echo_audio_cap_tries() { return __atomic_load_n(&g_audio_cap_tries, __ATOMIC_RELAXED); }
 unsigned echo_desc_tries() { return __atomic_load_n(&g_desc_tries, __ATOMIC_RELAXED); }
 unsigned echo_desc_sent() { return __atomic_load_n(&g_desc_sent, __ATOMIC_RELAXED); }
+unsigned echo_bd_fixed() { return __atomic_load_n(&g_bd_fixed, __ATOMIC_RELAXED); }
 int echo_caps_hex(char* out, size_t cap) { return state.caps_hex(out, cap); }
 
 }  // namespace echo

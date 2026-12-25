@@ -6,8 +6,9 @@
 namespace l2hc {
 namespace echo {
 
-State::State() : recent_neg_(nullptr), own_n_(0), req_total_(0), rsp_total_(0) {
+State::State() : has_conn_bd_(false), recent_neg_(nullptr), own_n_(0), req_total_(0), rsp_total_(0) {
     memset(links_, 0, sizeof(links_));
+    memset(conn_bd_, 0, sizeof(conn_bd_));
     memset(own_, 0, sizeof(own_));
     for (size_t i = 0; i < kTxRing; ++i) own_[i].crc = 0xFFFF;
 }
@@ -16,7 +17,17 @@ bool State::bd_eq(const uint8_t* a, const uint8_t* b) {
     return a && b && memcmp(a, b, 6) == 0;
 }
 
-Link* State::link(const uint8_t* bd, bool create, uint32_t now_ms) {
+void State::note_connected_bd(const uint8_t* bd) {
+    if (!bd) return;
+    memcpy(conn_bd_, bd, 6);
+    has_conn_bd_ = true;
+}
+
+const uint8_t* State::resolve_bd(const uint8_t* guess) const {
+    return has_conn_bd_ ? conn_bd_ : guess;
+}
+
+Link* State::link(const uint8_t* bd, bool create, uint32_t now_ms, void* lcb) {
     if (!bd) return nullptr;
     Link* free_slot = nullptr;
     Link* oldest = nullptr;
@@ -30,6 +41,7 @@ Link* State::link(const uint8_t* bd, bool create, uint32_t now_ms) {
                 if (recent_neg_ == l) recent_neg_ = nullptr;
             }
             l->last_ms = now_ms;
+            if (lcb) l->lcb = lcb;
             return l;
         }
         if (!l->used && !free_slot) free_slot = l;
@@ -42,6 +54,7 @@ Link* State::link(const uint8_t* bd, bool create, uint32_t now_ms) {
     l->used = true;
     memcpy(l->bd, bd, 6);
     l->last_ms = now_ms;
+    l->lcb = lcb;
     return l;
 }
 
@@ -72,6 +85,7 @@ void State::reset_handshake(const uint8_t* bd) {
     lk->has_caps = false;
     lk->req = 0;
     lk->rsp = 0;
+    lk->lcb = nullptr;
     if (recent_neg_ == lk) recent_neg_ = nullptr;
 }
 
