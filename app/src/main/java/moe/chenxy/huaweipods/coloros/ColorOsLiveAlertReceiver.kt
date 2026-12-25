@@ -16,12 +16,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
 import moe.chenxy.huaweipods.MainActivity
 import moe.chenxy.huaweipods.PopupActivity
 import moe.chenxy.huaweipods.R
@@ -77,6 +79,17 @@ internal fun NotificationCompat.Builder.requestColorOsLiveAlert(chipText: String
     if (Build.VERSION.SDK_INT >= 36) {
         setRequestPromotedOngoing(true)
         chipText?.let(::setShortCriticalText)
+    }
+}
+
+// ColorOS uses the notification small icon for the collapsed chip. Keep the full
+// colour image for the expanded card and let SystemUI tint the small silhouette.
+// Falls back to the COUI ear-clip glyph (D1) instead of the system Bluetooth icon.
+internal fun NotificationCompat.Builder.setLiveAlertDeviceIcon(image: Bitmap?) = apply {
+    if (image == null) {
+        setSmallIcon(R.drawable.ic_stat_pods)
+    } else {
+        setSmallIcon(IconCompat.createWithBitmap(Bitmap.createScaledBitmap(image, 96, 96, true)))
     }
 }
 
@@ -442,7 +455,7 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_pods)
+            .setLiveAlertDeviceIcon(largeIcon)
             .setContentTitle(card.title)
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
@@ -770,7 +783,7 @@ class ColorOsLiveAlertReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_pods)
+            .setLiveAlertDeviceIcon(largeIcon)
             .setContentTitle(card.title)
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
