@@ -87,6 +87,37 @@ bool State::negotiated(const uint8_t* bd) const {
     return false;
 }
 
+bool State::any_seen() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].seen) return true;
+    return false;
+}
+bool State::any_sent_sdp() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].sent_sdp) return true;
+    return false;
+}
+bool State::any_got_sdp() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].got_sdp) return true;
+    return false;
+}
+bool State::any_negotiated() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].negotiated) return true;
+    return false;
+}
+bool State::any_sent_caps() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].sent_caps) return true;
+    return false;
+}
+bool State::any_has_caps() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].has_caps) return true;
+    return false;
+}
+
 void State::note_tx(const uint8_t* frame, size_t len) {
     if (!frame || len == 0) return;
     size_t slot = own_n_ % kTxRing;

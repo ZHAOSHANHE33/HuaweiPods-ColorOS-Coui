@@ -39,6 +39,8 @@ bool sdp_is_ready();
 bool sdp_is_done();
 unsigned sdp_trigger_attempts();
 uint32_t sdp_last_handle();
+int sdp_class_ok();
+int sdp_attrs_ok();
 
 }  // namespace echo
 }  // namespace l2hc

@@ -117,12 +117,13 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, j
 
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[1792];
+    char buf[2048];
     snprintf(buf, sizeof(buf),
              "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
              "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u "
              "vcap=%u vidx=%u vval=%u "
-             "sdp=%d/3 rdy=%d done=%d try=%u h=%u esym=%d cmd=%d conn=%d",
+             "sdp=%d/3 rdy=%d done=%d try=%u h=%u cls=%d atr=%d "
+             "esym=%d cmd=%d conn=%d ereq=%u ersp=%u seen=%d gsdp=%d neg=%d caps=%d",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -151,8 +152,16 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              l2hc::echo::sdp_is_done() ? 1 : 0,
              l2hc::echo::sdp_trigger_attempts(),
              l2hc::echo::sdp_last_handle(),
+             l2hc::echo::sdp_class_ok(),
+             l2hc::echo::sdp_attrs_ok(),
              l2hc::echo::echo_symbols_found(),
              l2hc::echo::echo_cmd_hooked() ? 1 : 0,
-             l2hc::echo::echo_conn_hooked() ? 1 : 0);
+             l2hc::echo::echo_conn_hooked() ? 1 : 0,
+             l2hc::echo::echo_req_total(),
+             l2hc::echo::echo_rsp_total(),
+             l2hc::echo::echo_any_seen() ? 1 : 0,
+             l2hc::echo::echo_any_got_sdp() ? 1 : 0,
+             l2hc::echo::echo_any_negotiated() ? 1 : 0,
+             l2hc::echo::echo_any_has_caps() ? 1 : 0);
     return env->NewStringUTF(buf);
 }

@@ -407,6 +407,12 @@ bool echo_installed() { return g_installed.load(std::memory_order_acquire); }
 int echo_symbols_found() { return g_echo_symbols_found; }
 bool echo_cmd_hooked() { return original_oplus_echo_cmd != nullptr; }
 bool echo_conn_hooked() { return original_conn_cb != nullptr; }
+unsigned echo_req_total() { return state.req_total(); }
+unsigned echo_rsp_total() { return state.rsp_total(); }
+bool echo_any_seen() { return state.any_seen(); }
+bool echo_any_got_sdp() { return state.any_got_sdp(); }
+bool echo_any_negotiated() { return state.any_negotiated(); }
+bool echo_any_has_caps() { return state.any_has_caps(); }
 
 }  // namespace echo
 }  // namespace l2hc

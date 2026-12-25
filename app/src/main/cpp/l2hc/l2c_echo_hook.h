@@ -33,6 +33,12 @@ bool echo_installed();
 int echo_symbols_found();
 bool echo_cmd_hooked();
 bool echo_conn_hooked();
+unsigned echo_req_total();
+unsigned echo_rsp_total();
+bool echo_any_seen();
+bool echo_any_got_sdp();
+bool echo_any_negotiated();
+bool echo_any_has_caps();
 
 }  // namespace echo
 }  // namespace l2hc

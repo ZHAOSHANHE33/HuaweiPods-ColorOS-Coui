@@ -69,6 +69,14 @@ public:
     // （那一刻还没有地址）。
     void note_negotiated(Link* lk);
 
+    // 汇总所有链路状态（诊断用）。
+    bool any_seen() const;
+    bool any_sent_sdp() const;
+    bool any_got_sdp() const;
+    bool any_negotiated() const;
+    bool any_sent_caps() const;
+    bool any_has_caps() const;
+
     // 已解码帧总数，用于诊断。
     void note_req() { ++req_total_; }
     void note_rsp() { ++rsp_total_; }

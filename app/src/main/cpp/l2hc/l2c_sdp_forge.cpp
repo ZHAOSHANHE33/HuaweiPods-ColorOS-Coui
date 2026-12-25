@@ -48,6 +48,8 @@ std::atomic<bool> s_retry_started{false};
 int g_symbols_found = 0;
 unsigned g_attempts = 0;
 uint32_t g_last_handle = 0;
+int g_class_ok = 0;
+int g_attrs_ok = 0;
 
 // 触发是并发可达的：后台重试线程与 AVDTP/L2CAP 回调都会调。
 // 没有锁时会插入两条同名记录，耳机的查询会拿到两条。
@@ -138,21 +140,25 @@ bool sdp_forge_trigger() {
         return false;
     }
     s_done = true;
-    if (!s_add_class(handle, 1, classes))
+    const bool class_ok = s_add_class(handle, 1, classes) != 0;
+    g_class_ok = class_ok ? 1 : 0;
+    if (!class_ok)
         port::info("sdp_class_failed", kUuidHwTws, 0);
 
+    int attrs_ok = 0;
     uint8_t browse[2];
     put_uuid16(browse, kUuidPublicBrowse);
-    s_add_attr(handle, kAttrBrowseList, kSdpTUuid, 2, browse);
+    if (s_add_attr(handle, kAttrBrowseList, kSdpTUuid, 2, browse)) ++attrs_ok;
 
     static const char kName[] = "Huawei TWS";
-    s_add_attr(handle, kAttrServiceName, kSdpTText,
-               static_cast<uint32_t>(sizeof(kName) - 1),
-               reinterpret_cast<const uint8_t*>(kName));
+    if (s_add_attr(handle, kAttrServiceName, kSdpTText,
+                   static_cast<uint32_t>(sizeof(kName) - 1),
+                   reinterpret_cast<const uint8_t*>(kName))) ++attrs_ok;
 
     // 耳机问的那个属性。它的含义没人公开；放一个非零的单字节是最不奇怪的选择。
     uint8_t vendor = 1;
-    s_add_attr(handle, kAttrHwVendor, kSdpTUint, 1, &vendor);
+    if (s_add_attr(handle, kAttrHwVendor, kSdpTUint, 1, &vendor)) ++attrs_ok;
+    g_attrs_ok = attrs_ok;
 
     port::info("sdp_forged", static_cast<int>(handle), kUuidHwTws);
     pthread_mutex_unlock(&s_lock);
@@ -185,6 +191,8 @@ bool sdp_is_ready() { return s_ready; }
 bool sdp_is_done() { return s_done; }
 unsigned sdp_trigger_attempts() { return __atomic_load_n(&g_attempts, __ATOMIC_RELAXED); }
 uint32_t sdp_last_handle() { return __atomic_load_n(&g_last_handle, __ATOMIC_RELAXED); }
+int sdp_class_ok() { return __atomic_load_n(&g_class_ok, __ATOMIC_RELAXED); }
+int sdp_attrs_ok() { return __atomic_load_n(&g_attrs_ok, __ATOMIC_RELAXED); }
 
 }  // namespace echo
 }  // namespace l2hc
