@@ -23,8 +23,13 @@ bool Factory::initialize(void* codecs) {
 bool Factory::supports(int32_t index) {
     const bool supported = callbacks_.system_supports(index);
     const int position = codec_position(index);
-    if (!is_module_enabled() || active_factory != this || position < 0) return supported;
+    if (position < 0) return supported;
+    if (!is_module_enabled() || active_factory != this) {
+        note_l2hc_supports(false);
+        return supported;
+    }
     collision_[position] = supported;
+    note_l2hc_supports(true);
     return true;
 }
 

@@ -39,6 +39,13 @@ bool g_install_attempted;
 unsigned g_missing_mask;
 bool g_module_enabled = false;
 pthread_mutex_t g_install_mutex = PTHREAD_MUTEX_INITIALIZER;
+unsigned g_init_calls;
+int g_init_last_result = -1;
+unsigned g_l2hc_supports_calls;
+unsigned g_l2hc_supports_true;
+unsigned g_l2hc_constructs;
+int g_l2hc_enabled = -1;
+unsigned g_reinit_calls;
 
 Hook hook;
 Unhook unhook;
@@ -264,13 +271,17 @@ bool route_timestamp(const uint8_t* codec, const uint8_t* data, uint32_t* timest
 }
 
 bool observe_init(void* codecs) {
+    __atomic_fetch_add(&g_init_calls, 1U, __ATOMIC_RELAXED);
     info("codec_init_begin", 0, 0);
     bool result = initialize_registration(codecs);
+    __atomic_store_n(&g_init_last_result, result ? 1 : 0, __ATOMIC_RELAXED);
     info("codec_init_end", result, 0);
     if (result && is_module_enabled()) {
         for (size_t i = 0; i < codec_count(); ++i) {
             const CodecPlugin* plugin = codec_at(i);
-            info("codec_enabled", is_supported(codecs, plugin->index), plugin->index);
+            const bool enabled = is_supported(codecs, plugin->index);
+            __atomic_store_n(&g_l2hc_enabled, enabled ? 1 : 0, __ATOMIC_RELAXED);
+            info("codec_enabled", enabled, plugin->index);
             if (plugin->on_stack_ready) plugin->on_stack_ready();
         }
     }
@@ -282,6 +293,7 @@ bool observe_supports(int32_t index) {
     return result;
 }
 void observe_construct(void* object, int32_t index, bool source) {
+    if (codec_for_index(index)) __atomic_fetch_add(&g_l2hc_constructs, 1U, __ATOMIC_RELAXED);
     registration_construct(object, index, source);
 }
 
@@ -689,7 +701,10 @@ void install() {
 }
 
 void library_loaded(const char* name, void*) {
-    if (is_module_enabled() && has_suffix(name, "libbluetooth_jni.so")) install();
+    // Install as soon as the stack image is loaded, even before nativeSetEnabled() runs: the
+    // hooks check is_module_enabled() at call time, and waiting for the config write can miss
+    // the one-shot A2dpCodecs::init() window (L2HC then never enters the selectable list).
+    if (hook && has_suffix(name, "libbluetooth_jni.so")) install();
 }
 }  // namespace
 
@@ -732,6 +747,35 @@ bool is_module_enabled() {
 }
 
 void try_install() { install(); }
+
+bool reinitialize_codecs(void* codecs) {
+    if (!codecs || !__atomic_load_n(&g_stack_installed, __ATOMIC_RELAXED)) return false;
+    __atomic_fetch_add(&g_reinit_calls, 1U, __ATOMIC_RELAXED);
+    bool result = initialize_registration(codecs);
+    __atomic_store_n(&g_init_last_result, result ? 1 : 0, __ATOMIC_RELAXED);
+    if (result && is_module_enabled()) {
+        for (size_t i = 0; i < codec_count(); ++i) {
+            const CodecPlugin* plugin = codec_at(i);
+            const bool enabled = is_supported(codecs, plugin->index);
+            __atomic_store_n(&g_l2hc_enabled, enabled ? 1 : 0, __ATOMIC_RELAXED);
+            if (plugin->on_stack_ready) plugin->on_stack_ready();
+        }
+    }
+    return result;
+}
+
+void note_l2hc_supports(bool supported) {
+    __atomic_fetch_add(&g_l2hc_supports_calls, 1U, __ATOMIC_RELAXED);
+    if (supported) __atomic_fetch_add(&g_l2hc_supports_true, 1U, __ATOMIC_RELAXED);
+}
+
+unsigned init_calls() { return __atomic_load_n(&g_init_calls, __ATOMIC_RELAXED); }
+int init_last_result() { return __atomic_load_n(&g_init_last_result, __ATOMIC_RELAXED); }
+unsigned l2hc_supports_calls() { return __atomic_load_n(&g_l2hc_supports_calls, __ATOMIC_RELAXED); }
+unsigned l2hc_supports_true() { return __atomic_load_n(&g_l2hc_supports_true, __ATOMIC_RELAXED); }
+unsigned l2hc_constructs() { return __atomic_load_n(&g_l2hc_constructs, __ATOMIC_RELAXED); }
+int l2hc_enabled() { return __atomic_load_n(&g_l2hc_enabled, __ATOMIC_RELAXED); }
+unsigned reinit_calls() { return __atomic_load_n(&g_reinit_calls, __ATOMIC_RELAXED); }
 
 bool is_stack_installed() { return __atomic_load_n(&g_stack_installed, __ATOMIC_RELAXED); }
 int resolved_symbol_count() { return __atomic_load_n(&g_resolved_count, __ATOMIC_RELAXED); }

@@ -102,11 +102,24 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeTryInstall(JNIEnv*, jclass) {
     port::try_install();
 }
 
+extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jboolean JNICALL
+Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeIsCodecRegistered(JNIEnv*, jclass) {
+    return (port::l2hc_enabled() == 1 && port::l2hc_constructs() > 0) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jboolean JNICALL
+Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, jlong codecs) {
+    const bool ok = port::reinitialize_codecs(reinterpret_cast<void*>(codecs));
+    port::info("l2hc_reinit_codecs", ok ? 1 : 0, 0);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[640];
+    char buf[768];
     snprintf(buf, sizeof(buf),
-             "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s",
+             "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
+             "init=%u/%d sup=%u/%u cons=%u en=%d rein=%u",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -115,6 +128,13 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              port::hook_api_ready() ? 1 : 0,
              port::install_attempted() ? 1 : 0,
              port::missing_symbol_mask(),
-             port::image_path()[0] ? port::image_path() : "-");
+             port::image_path()[0] ? port::image_path() : "-",
+             port::init_calls(),
+             port::init_last_result(),
+             port::l2hc_supports_true(),
+             port::l2hc_supports_calls(),
+             port::l2hc_constructs(),
+             port::l2hc_enabled(),
+             port::reinit_calls());
     return env->NewStringUTF(buf);
 }

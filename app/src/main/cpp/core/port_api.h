@@ -25,6 +25,15 @@ bool install_attempted();
 unsigned missing_symbol_mask();
 bool hook_api_ready();
 const char* image_path();
+bool reinitialize_codecs(void* codecs);
+void note_l2hc_supports(bool supported);
+unsigned init_calls();
+int init_last_result();
+unsigned l2hc_supports_calls();
+unsigned l2hc_supports_true();
+unsigned l2hc_constructs();
+int l2hc_enabled();
+unsigned reinit_calls();
 
 using HookFn = int (*)(void*, void*, void**);
 using UnhookFn = int (*)(void*);

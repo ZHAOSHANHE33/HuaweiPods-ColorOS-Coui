@@ -86,6 +86,16 @@ internal object L2hcNative {
         runCatching { nativeTryInstall() }
     }
 
+    fun reinitCodecs(nativePtr: Long): Boolean {
+        if (!loaded || nativePtr == 0L) return false
+        return runCatching { nativeReinitCodecs(nativePtr) }.getOrDefault(false)
+    }
+
+    fun isCodecRegistered(): Boolean {
+        if (!loaded) return false
+        return runCatching { nativeIsCodecRegistered() }.getOrDefault(false)
+    }
+
     fun stats(): String {
         if (!loaded) return "not_loaded"
         return runCatching { nativeGetStats().orEmpty() }.getOrDefault("error")
@@ -104,5 +114,7 @@ internal object L2hcNative {
     @JvmStatic private external fun nativeMsSinceLastFrame(): Int
     @JvmStatic private external fun nativeIsInstalled(): Boolean
     @JvmStatic private external fun nativeTryInstall()
+    @JvmStatic private external fun nativeReinitCodecs(codecs: Long): Boolean
+    @JvmStatic private external fun nativeIsCodecRegistered(): Boolean
     @JvmStatic private external fun nativeGetStats(): String?
 }

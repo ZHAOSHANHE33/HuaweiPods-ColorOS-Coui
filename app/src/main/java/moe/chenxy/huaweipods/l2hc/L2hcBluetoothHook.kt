@@ -47,6 +47,7 @@ object L2hcBluetoothHook : HookContext() {
     private val rateCorrectTries = ConcurrentHashMap<String, Int>()
     private val reconfigObserving = ConcurrentHashMap.newKeySet<String>()
     private val pendingReconnect = ConcurrentHashMap.newKeySet<String>()
+    private val reinitTried = AtomicBoolean(false)
     private val autoSelectPolicy = L2hcAutoSelectPolicy()
     private val internalSetCodecPreference = ThreadLocal.withInitial { false }
 
@@ -347,6 +348,15 @@ object L2hcBluetoothHook : HookContext() {
             }
             return
         }
+        if (state == BluetoothProfile.STATE_CONNECTING && L2hcNative.isInstalled() &&
+            !L2hcNative.isCodecRegistered() && reinitTried.compareAndSet(false, true)
+        ) {
+            mainHandler.post {
+                val ok = tryReinitCodecs()
+                Log.i(TAG, "codec registration missed A2dpCodecs::init; reinit ok=$ok stats=${L2hcNative.stats()}")
+                if (!ok) reinitTried.set(false)
+            }
+        }
         if (state != BluetoothProfile.STATE_CONNECTED) return
         if (!L2hcNative.isInstalled()) {
             Log.w(TAG, "native stack not installed at connect; retrying (${L2hcNative.stats()})")
@@ -479,13 +489,24 @@ object L2hcBluetoothHook : HookContext() {
             return
         }
         runCatching {
-            val status = codecStatus(device)
+            var status = codecStatus(device)
             if (status == null) {
                 Log.i(TAG, "select skipped reason=$reason addr=${device.address}: no codec status")
                 return
             }
-            val selectable = status.codecsSelectableCapabilities
-            val l2hcCandidate = selectable.firstOrNull { L2hcConstants.matches(it) }
+            var selectable = status.codecsSelectableCapabilities
+            var l2hcCandidate = selectable.firstOrNull { L2hcConstants.matches(it) }
+            if (l2hcCandidate == null && L2hcNative.isInstalled() && !L2hcNative.isCodecRegistered() &&
+                reinitTried.compareAndSet(false, true)
+            ) {
+                val ok = tryReinitCodecs()
+                Log.i(TAG, "reinit A2dpCodecs for missing L2HC ok=$ok stats=${L2hcNative.stats()}")
+                if (ok) {
+                    status = codecStatus(device) ?: status
+                    selectable = status.codecsSelectableCapabilities
+                    l2hcCandidate = selectable.firstOrNull { L2hcConstants.matches(it) }
+                }
+            }
             if (l2hcCandidate == null) {
                 Log.i(
                     TAG,
@@ -586,6 +607,69 @@ object L2hcBluetoothHook : HookContext() {
         val method = service.javaClass.getDeclaredMethod("getCodecStatus", BluetoothDevice::class.java)
             .apply { isAccessible = true }
         return method.invoke(service, device) as? BluetoothCodecStatus
+    }
+
+    /**
+     * If native hooks were installed after A2dpCodecs::init() had already run, L2HC never made
+     * it into the codec list. Re-run init on the live A2dpCodecs object so the injected codec
+     * gets registered. Prefers the Java init() (goes through the hooked C++ entry) and falls
+     * back to calling the native re-init with mNativeCodecs.
+     */
+    private fun tryReinitCodecs(): Boolean {
+        return runCatching {
+            val service = runCatching { a2dpService() }.getOrNull() ?: cachedA2dpService
+                ?: return@runCatching false
+            var codecsObj: Any? = null
+            var cls: Class<*>? = service.javaClass
+            while (cls != null && codecsObj == null) {
+                for (field in cls.declaredFields) {
+                    runCatching {
+                        field.isAccessible = true
+                        val value = field.get(service)
+                        if (value != null && value.javaClass.name.contains("A2dpCodecs")) {
+                            codecsObj = value
+                        }
+                    }
+                }
+                cls = cls.superclass
+            }
+            val codecs = codecsObj ?: run {
+                Log.w(TAG, "A2dpCodecs field not found on ${service.javaClass.name}")
+                return@runCatching false
+            }
+            val initMethod = codecs.javaClass.methods.firstOrNull {
+                it.name == "init" && it.parameterTypes.isEmpty()
+            }
+            if (initMethod != null) {
+                initMethod.isAccessible = true
+                val result = initMethod.invoke(codecs)
+                Log.i(TAG, "A2dpCodecs.init() invoked result=$result registered=${L2hcNative.isCodecRegistered()}")
+                if (result != false && L2hcNative.isCodecRegistered()) return@runCatching true
+            }
+            var nativePtr = 0L
+            var codecCls: Class<*>? = codecs.javaClass
+            while (codecCls != null && nativePtr == 0L) {
+                for (field in codecCls.declaredFields) {
+                    runCatching {
+                        field.isAccessible = true
+                        if (field.type == Long::class.javaPrimitiveType &&
+                            field.name.contains("ative", ignoreCase = true)
+                        ) {
+                            val value = field.getLong(codecs)
+                            if (value != 0L) nativePtr = value
+                        }
+                    }
+                }
+                codecCls = codecCls.superclass
+            }
+            if (nativePtr == 0L) {
+                Log.w(TAG, "A2dpCodecs native pointer not found")
+                return@runCatching false
+            }
+            val ok = L2hcNative.reinitCodecs(nativePtr)
+            Log.i(TAG, "A2dpCodecs native reinit ptr=$nativePtr ok=$ok")
+            ok
+        }.getOrDefault(false)
     }
 
     private fun setCodecConfigPreference(device: BluetoothDevice, config: BluetoothCodecConfig) {
