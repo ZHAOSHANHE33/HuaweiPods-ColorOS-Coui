@@ -70,6 +70,7 @@ uint8_t s_out[64];
 uint8_t s_payload[512];
 
 unsigned int s_cap_logs;
+unsigned g_audio_cap_sent;
 unsigned int s_sid_logs;
 unsigned int s_echo_logs;
 unsigned int s_at_logs;
@@ -176,7 +177,8 @@ void audio_cap_req_send(Link* lk) {
     memcpy(caps, lk->has_caps ? lk->caps : kAudioCapDefault, sizeof(caps));
     const int len = build_audio_cap_request(s_out, sizeof(s_out), caps);
     if (len > 0) {
-        send_request(lk->bd, s_out, len);
+        if (send_request(lk->bd, s_out, len))
+            __atomic_fetch_add(&g_audio_cap_sent, 1U, __ATOMIC_RELAXED);
         port::info("echo_audiocap_sent", len, lk->has_caps ? 1 : 0);
     }
 }
@@ -413,6 +415,12 @@ bool echo_any_seen() { return state.any_seen(); }
 bool echo_any_got_sdp() { return state.any_got_sdp(); }
 bool echo_any_negotiated() { return state.any_negotiated(); }
 bool echo_any_has_caps() { return state.any_has_caps(); }
+bool echo_any_cap_acked() { return state.any_cap_acked(); }
+bool echo_any_sent_desc() { return state.any_sent_desc(); }
+bool echo_any_sid9() { return state.any_sid9(); }
+unsigned echo_max_cap_asks() { return state.max_cap_asks(); }
+unsigned echo_audio_cap_sent() { return __atomic_load_n(&g_audio_cap_sent, __ATOMIC_RELAXED); }
+int echo_caps_hex(char* out, size_t cap) { return state.caps_hex(out, cap); }
 
 }  // namespace echo
 }  // namespace l2hc

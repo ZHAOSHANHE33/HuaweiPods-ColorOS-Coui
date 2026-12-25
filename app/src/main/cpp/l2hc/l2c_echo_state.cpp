@@ -118,6 +118,47 @@ bool State::any_has_caps() const {
     return false;
 }
 
+bool State::any_cap_acked() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].cap_acked) return true;
+    return false;
+}
+bool State::any_sent_desc() const {
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].sent_desc) return true;
+    return false;
+}
+bool State::any_sid9() const {
+    for (size_t i = 0; i < kMaxLinks; ++i) {
+        if (!links_[i].used) continue;
+        for (uint8_t j = 0; j < links_[i].sid_n; ++j)
+            if (links_[i].sids[j] == 9) return true;
+    }
+    return false;
+}
+unsigned State::max_cap_asks() const {
+    unsigned m = 0;
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used && links_[i].cap_asks > m) m = links_[i].cap_asks;
+    return m;
+}
+int State::caps_hex(char* out, size_t cap) const {
+    if (!out || cap < 3) return 0;
+    static const char kHex[] = "0123456789abcdef";
+    for (size_t i = 0; i < kMaxLinks; ++i) {
+        if (!links_[i].used || !links_[i].has_caps) continue;
+        int pos = 0;
+        for (size_t b = 0; b < sizeof(links_[i].caps) && static_cast<size_t>(pos + 2) < cap; ++b) {
+            out[pos++] = kHex[(links_[i].caps[b] >> 4) & 0xF];
+            out[pos++] = kHex[links_[i].caps[b] & 0xF];
+        }
+        out[pos] = '\0';
+        return pos;
+    }
+    out[0] = '\0';
+    return 0;
+}
+
 void State::note_tx(const uint8_t* frame, size_t len) {
     if (!frame || len == 0) return;
     size_t slot = own_n_ % kTxRing;

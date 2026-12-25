@@ -39,6 +39,12 @@ bool echo_any_seen();
 bool echo_any_got_sdp();
 bool echo_any_negotiated();
 bool echo_any_has_caps();
+bool echo_any_cap_acked();
+bool echo_any_sent_desc();
+bool echo_any_sid9();
+unsigned echo_max_cap_asks();
+unsigned echo_audio_cap_sent();
+int echo_caps_hex(char* out, size_t cap);
 
 }  // namespace echo
 }  // namespace l2hc

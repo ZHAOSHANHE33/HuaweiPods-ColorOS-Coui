@@ -117,13 +117,16 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, j
 
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[2048];
+    char caps_hex[40] = {0};
+    l2hc::echo::echo_caps_hex(caps_hex, sizeof(caps_hex));
+    char buf[2304];
     snprintf(buf, sizeof(buf),
              "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
              "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u "
              "vcap=%u vidx=%u vval=%u "
              "sdp=%d/3 rdy=%d done=%d try=%u h=%u cls=%d atr=%d "
-             "esym=%d cmd=%d conn=%d ereq=%u ersp=%u seen=%d gsdp=%d neg=%d caps=%d",
+             "esym=%d cmd=%d conn=%d ereq=%u ersp=%u seen=%d gsdp=%d neg=%d caps=%d "
+             "ack=%d sdesc=%d sid9=%d asks=%u asent=%u chex=%s",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -162,6 +165,12 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              l2hc::echo::echo_any_seen() ? 1 : 0,
              l2hc::echo::echo_any_got_sdp() ? 1 : 0,
              l2hc::echo::echo_any_negotiated() ? 1 : 0,
-             l2hc::echo::echo_any_has_caps() ? 1 : 0);
+             l2hc::echo::echo_any_has_caps() ? 1 : 0,
+             l2hc::echo::echo_any_cap_acked() ? 1 : 0,
+             l2hc::echo::echo_any_sent_desc() ? 1 : 0,
+             l2hc::echo::echo_any_sid9() ? 1 : 0,
+             l2hc::echo::echo_max_cap_asks(),
+             l2hc::echo::echo_audio_cap_sent(),
+             caps_hex);
     return env->NewStringUTF(buf);
 }

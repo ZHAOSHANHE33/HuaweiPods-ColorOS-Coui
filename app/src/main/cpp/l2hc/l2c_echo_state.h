@@ -76,6 +76,11 @@ public:
     bool any_negotiated() const;
     bool any_sent_caps() const;
     bool any_has_caps() const;
+    bool any_cap_acked() const;
+    bool any_sent_desc() const;
+    bool any_sid9() const;
+    unsigned max_cap_asks() const;
+    int caps_hex(char* out, size_t cap) const;
 
     // 已解码帧总数，用于诊断。
     void note_req() { ++req_total_; }
