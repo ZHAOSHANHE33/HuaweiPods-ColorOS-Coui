@@ -79,8 +79,12 @@ public:
     bool any_cap_acked() const;
     bool any_sent_desc() const;
     bool any_sid9() const;
+    bool any_sid9_with_ack() const;
+    unsigned active_links() const;
     unsigned max_cap_asks() const;
     int caps_hex(char* out, size_t cap) const;
+    // 找一条通告了 SID 9 且尚未发设备描述的链路，供跨链路兜底补发。
+    Link* find_desc_pending();
 
     // 已解码帧总数，用于诊断。
     void note_req() { ++req_total_; }

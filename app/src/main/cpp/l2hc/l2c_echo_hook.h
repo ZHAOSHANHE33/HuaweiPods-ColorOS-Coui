@@ -42,8 +42,13 @@ bool echo_any_has_caps();
 bool echo_any_cap_acked();
 bool echo_any_sent_desc();
 bool echo_any_sid9();
+bool echo_any_sid9_with_ack();
+unsigned echo_active_links();
 unsigned echo_max_cap_asks();
 unsigned echo_audio_cap_sent();
+unsigned echo_audio_cap_tries();
+unsigned echo_desc_tries();
+unsigned echo_desc_sent();
 int echo_caps_hex(char* out, size_t cap);
 
 }  // namespace echo

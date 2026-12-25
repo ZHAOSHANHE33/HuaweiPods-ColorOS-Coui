@@ -136,6 +136,28 @@ bool State::any_sid9() const {
     }
     return false;
 }
+bool State::any_sid9_with_ack() const {
+    for (size_t i = 0; i < kMaxLinks; ++i) {
+        if (!links_[i].used || !links_[i].cap_acked) continue;
+        for (uint8_t j = 0; j < links_[i].sid_n; ++j)
+            if (links_[i].sids[j] == 9) return true;
+    }
+    return false;
+}
+unsigned State::active_links() const {
+    unsigned n = 0;
+    for (size_t i = 0; i < kMaxLinks; ++i)
+        if (links_[i].used) ++n;
+    return n;
+}
+Link* State::find_desc_pending() {
+    for (size_t i = 0; i < kMaxLinks; ++i) {
+        if (!links_[i].used || links_[i].sent_desc) continue;
+        for (uint8_t j = 0; j < links_[i].sid_n; ++j)
+            if (links_[i].sids[j] == 9) return &links_[i];
+    }
+    return nullptr;
+}
 unsigned State::max_cap_asks() const {
     unsigned m = 0;
     for (size_t i = 0; i < kMaxLinks; ++i)

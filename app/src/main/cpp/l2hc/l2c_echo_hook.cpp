@@ -71,6 +71,9 @@ uint8_t s_payload[512];
 
 unsigned int s_cap_logs;
 unsigned g_audio_cap_sent;
+unsigned g_audio_cap_tries;
+unsigned g_desc_tries;
+unsigned g_desc_sent;
 unsigned int s_sid_logs;
 unsigned int s_echo_logs;
 unsigned int s_at_logs;
@@ -143,36 +146,46 @@ void acct_send(Link* lk) {
     if (len > 0) send_request(lk->bd, s_out, len);
 }
 
+void audio_cap_req_send(Link* lk);
+
 void desc_send(Link* lk) {
     if (!lk || lk->sent_desc) return;
     const int len = build_desc_request(s_out, sizeof(s_out), kDescMode);
     if (len <= 0) return;
+    __atomic_fetch_add(&g_desc_tries, 1U, __ATOMIC_RELAXED);
     if (!send_request(lk->bd, s_out, len)) return;
     lk->sent_desc = true;
+    __atomic_fetch_add(&g_desc_sent, 1U, __ATOMIC_RELAXED);
     port::info("echo_desc_sent", len, kMsgDeviceDesc);
     adv_send(lk);
     acct_send(lk);
+    // 华为真机在设备描述之后才接受音频能力交换（msgid 45），把两步串起来。
+    audio_cap_req_send(lk);
 }
 
 void desc_tick(Link* lk) {
-    if (!lk || lk->sent_desc) return;
-    if (lk->sid_n == 0) return;
-    if (!lk->cap_acked) return;
-    bool has9 = false;
-    for (uint8_t i = 0; i < lk->sid_n; ++i) {
-        if (lk->sids[i] == 9) { has9 = true; break; }
+    if (lk && !lk->sent_desc) {
+        bool has9 = false;
+        for (uint8_t i = 0; i < lk->sid_n; ++i) {
+            if (lk->sids[i] == 9) { has9 = true; break; }
+        }
+        // 49 版日志 ack=1 sid9=1 但 sdesc=0：cap_acked 与 SID 9 未必落在同一条
+        // 链路 / 同一帧序列上。只要本链路通告了 SID 9 就发设备描述，不再要求
+        // cap_acked；SID 未到齐也不锁死 sent_desc，后续帧仍可补发。
+        if (has9) {
+            desc_send(lk);
+            return;
+        }
     }
-    if (!has9) {
-        lk->sent_desc = true;
-        port::info("echo_desc_skipped", lk->sid_n, 0);
-        return;
-    }
-    desc_send(lk);
+    // 跨链路兜底：汇总状态里已有 SID 9，但当前帧属于另一条链路时补发。
+    Link* pending = state.find_desc_pending();
+    if (pending) desc_send(pending);
 }
 
 void audio_cap_req_send(Link* lk) {
     if (!lk || lk->sent_caps) return;
     lk->sent_caps = true;
+    __atomic_fetch_add(&g_audio_cap_tries, 1U, __ATOMIC_RELAXED);
     uint8_t caps[kAudioCapLen];
     memcpy(caps, lk->has_caps ? lk->caps : kAudioCapDefault, sizeof(caps));
     const int len = build_audio_cap_request(s_out, sizeof(s_out), caps);
@@ -418,8 +431,13 @@ bool echo_any_has_caps() { return state.any_has_caps(); }
 bool echo_any_cap_acked() { return state.any_cap_acked(); }
 bool echo_any_sent_desc() { return state.any_sent_desc(); }
 bool echo_any_sid9() { return state.any_sid9(); }
+bool echo_any_sid9_with_ack() { return state.any_sid9_with_ack(); }
+unsigned echo_active_links() { return state.active_links(); }
 unsigned echo_max_cap_asks() { return state.max_cap_asks(); }
 unsigned echo_audio_cap_sent() { return __atomic_load_n(&g_audio_cap_sent, __ATOMIC_RELAXED); }
+unsigned echo_audio_cap_tries() { return __atomic_load_n(&g_audio_cap_tries, __ATOMIC_RELAXED); }
+unsigned echo_desc_tries() { return __atomic_load_n(&g_desc_tries, __ATOMIC_RELAXED); }
+unsigned echo_desc_sent() { return __atomic_load_n(&g_desc_sent, __ATOMIC_RELAXED); }
 int echo_caps_hex(char* out, size_t cap) { return state.caps_hex(out, cap); }
 
 }  // namespace echo

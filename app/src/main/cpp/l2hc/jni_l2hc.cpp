@@ -126,7 +126,8 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              "vcap=%u vidx=%u vval=%u "
              "sdp=%d/3 rdy=%d done=%d try=%u h=%u cls=%d atr=%d "
              "esym=%d cmd=%d conn=%d ereq=%u ersp=%u seen=%d gsdp=%d neg=%d caps=%d "
-             "ack=%d sdesc=%d sid9=%d asks=%u asent=%u chex=%s",
+             "ack=%d sdesc=%d sid9=%d asks=%u asent=%u chex=%s "
+             "lnk=%u both=%d dtry=%u dsent=%u atry=%u",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -171,6 +172,11 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              l2hc::echo::echo_any_sid9() ? 1 : 0,
              l2hc::echo::echo_max_cap_asks(),
              l2hc::echo::echo_audio_cap_sent(),
-             caps_hex);
+             caps_hex,
+             l2hc::echo::echo_active_links(),
+             l2hc::echo::echo_any_sid9_with_ack() ? 1 : 0,
+             l2hc::echo::echo_desc_tries(),
+             l2hc::echo::echo_desc_sent(),
+             l2hc::echo::echo_audio_cap_tries());
     return env->NewStringUTF(buf);
 }
