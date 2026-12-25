@@ -39,7 +39,6 @@ constexpr char kSymConnCb[] = "_Z17bta_av_conn_cbackhRK10RawAddresshP10tAVDT_CTR
 
 constexpr uint8_t kL2capCmdEchoReq = 0x08;
 constexpr uint8_t kL2capCmdEchoRsp = 0x09;
-constexpr size_t kLcbBdAddrOffset = 0x38;   // Verified in oplus_L2CA_recv_peer_echo_req
 constexpr size_t kL2cPayloadOffset = 0x14;  // Verified in l2cu_send_peer_echo_rsp / l2cu_build_header
 constexpr uint16_t kMaxEchoPayload = 512;
 
@@ -69,15 +68,9 @@ uint8_t s_proactive[64];
 uint8_t s_out[64];
 uint8_t s_payload[512];
 
-unsigned int s_cap_logs;
 unsigned g_audio_cap_sent;
-unsigned g_audio_cap_tries;
-unsigned g_desc_tries;
 unsigned g_desc_sent;
-unsigned g_bd_fixed;
-unsigned int s_sid_logs;
 unsigned int s_echo_logs;
-unsigned int s_at_logs;
 
 constexpr uint8_t kDescMode = 1;
 constexpr unsigned kMaxCapAsks = 2;
@@ -103,7 +96,6 @@ bool send_request_lcb(void* lcb, const uint8_t* frame, int len) {
     memcpy(static_cast<uint8_t*>(p_buf) + kL2cPayloadOffset, frame, static_cast<size_t>(len));
     link_check_send_pkts(lcb, 0, p_buf);
     state.note_tx(frame, static_cast<size_t>(len));
-    port::info("echo_req_sent", len, frame[1]);
     return true;
 }
 
@@ -131,7 +123,6 @@ void cap_send(Link* lk, uint8_t* buf, size_t cap) {
     if (len <= 0) return;
     if (!send_link(lk, buf, len, true)) return;
     ++lk->cap_asks;
-    port::info("echo_cap_sent", len, static_cast<int>(lk->cap_asks));
 }
 
 void adv_send(Link* lk) {
@@ -160,7 +151,6 @@ void desc_send(Link* lk, bool use_lcb = true) {
     if (!lk || lk->sent_desc) return;
     const int len = build_desc_request(s_out, sizeof(s_out), kDescMode);
     if (len <= 0) return;
-    __atomic_fetch_add(&g_desc_tries, 1U, __ATOMIC_RELAXED);
     if (!send_link(lk, s_out, len, use_lcb)) return;
     lk->sent_desc = true;
     __atomic_fetch_add(&g_desc_sent, 1U, __ATOMIC_RELAXED);
@@ -194,7 +184,6 @@ void desc_tick(Link* lk) {
 void audio_cap_req_send(Link* lk, bool use_lcb) {
     if (!lk || lk->sent_caps) return;
     lk->sent_caps = true;
-    __atomic_fetch_add(&g_audio_cap_tries, 1U, __ATOMIC_RELAXED);
     uint8_t caps[kAudioCapLen];
     memcpy(caps, lk->has_caps ? lk->caps : kAudioCapDefault, sizeof(caps));
     const int len = build_audio_cap_request(s_out, sizeof(s_out), caps);
@@ -205,28 +194,14 @@ void audio_cap_req_send(Link* lk, bool use_lcb) {
     }
 }
 
-void note_peer_sids(Link* lk, const uint8_t* value, size_t vl) {
-    const bool has9 = note_sids(lk, value, vl);
-    if (!value || vl == 0 || vl > 10) return;
-    port::info("echo_peer_sids", static_cast<int>(vl), has9 ? 1 : 0);
-}
-
 bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data, uint16_t len) {
-    const uint8_t* guess_bd = static_cast<const uint8_t*>(lcb) + kLcbBdAddrOffset;
-    const uint8_t* bd = state.resolve_bd(guess_bd);
-    if (memcmp(bd, guess_bd, 6) != 0)
-        __atomic_fetch_add(&g_bd_fixed, 1U, __ATOMIC_RELAXED);
+    const uint8_t* bd = state.resolve_bd();
+    if (!bd) return false;
 
-    if (data[0] == kReqMagic && state.is_own_echo(data, len)) {
-        port::info("echo_own_dropped", id, len);
-        return true;
-    }
+    if (data[0] == kReqMagic && state.is_own_echo(data, len)) return true;
 
     if (cmd_code == kL2capCmdEchoRsp || data[0] == kRspMagic) {
         if (data[0] != kRspMagic) return false;
-        if (state.rsp_total() < 40)
-            port::info("echo_rx_rsp", (data[1] << 8) | data[2], len);
-        state.note_rsp();
         Link* lk = state.link(bd, true, now_ms(), lcb);
 
         if (lk && data[1] == kSvcServiceCap && data[2] == kCmdServiceCap) {
@@ -234,7 +209,7 @@ bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data,
             if (plen >= 3) {
                 uint8_t sids[10];
                 const int n = decode_sid_list(data + 3, plen, sids, sizeof(sids));
-                if (n > 0) note_peer_sids(lk, sids, static_cast<size_t>(n));
+                if (n > 0) note_sids(lk, sids, static_cast<size_t>(n));
             }
             lk->cap_acked = true;
             port::info("echo_cap_acked", static_cast<int>(len), 1);
@@ -255,15 +230,12 @@ bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data,
     }
 
     if (cmd_code == kL2capCmdEchoReq && data[0] == kReqMagic) {
-        if (state.req_total() < 40)
-            port::info("echo_rx_req", (data[0] << 8) | data[1], (data[2] << 8) | (len & 0xFF));
         Link* lk = state.link(bd, true, now_ms(), lcb);
         if (lk) {
             lk->seen = true;
             ++lk->req;
             if (lk->req == 1) sdp_forge_trigger();
         }
-        state.note_req();
 
         if (len > 5) {
             const size_t plen = static_cast<size_t>(len) - 5;
@@ -281,18 +253,6 @@ bool handle_hiecho_frame(void* lcb, uint8_t cmd_code, uint8_t id, uint8_t* data,
                     if (rule == kRuleEcho1 && s_echo_logs < 8) {
                         ++s_echo_logs;
                         port::info("echo_sdp_answered", id, rlen);
-                    }
-                    if (rule == kRuleSid && s_sid_logs < 8) {
-                        ++s_sid_logs;
-                        port::info("echo_sid_rsp", rlen, static_cast<int>(len));
-                    }
-                    if (rule == kRuleAudioCap && s_cap_logs < 8) {
-                        ++s_cap_logs;
-                        port::info("echo_audio_cap_rsp", s_payload[3], s_payload[7]);
-                    }
-                    if (rule == kRuleAt && s_at_logs < 8) {
-                        ++s_at_logs;
-                        port::info("echo_at_rsp", static_cast<int>(data[2]), rlen);
                     }
                 }
             }
@@ -339,18 +299,15 @@ void hook_conn_cb(uint8_t handle, const void* addr, uint8_t event, void* ctrl,
         if ((bd[0] | bd[1] | bd[2] | bd[3] | bd[4] | bd[5]) != 0) {
             if (event == kAvdtDisconnectEvt) {
                 state.reset_handshake(bd);
-                port::info("echo_reset_on_disconnect", scb_index, event);
             } else {
                 state.reset_handshake(bd);
                 state.note_connected_bd(bd);
-                port::info("echo_reset_on_connect", scb_index, event);
                 sdp_forge_trigger();
                 Link* lk = state.link(bd, true, now_ms());
                 if (lk && !lk->sent_sdp && !lk->negotiated) {
                     int qlen = build_echo1_request(s_proactive, sizeof(s_proactive), kDefaultEcho1);
                     if (qlen > 0 && send_request(bd, s_proactive, qlen)) {
                         lk->sent_sdp = true;
-                        port::info("echo_proactive", event, qlen);
                     }
                 }
                 if (lk && !lk->cap_acked && lk->cap_asks < kMaxCapAsks) {
@@ -395,7 +352,6 @@ bool install(const port::StackApi& stack) {
         if (port::add_hook(echo_cmd_target, reinterpret_cast<void*>(&hook_oplus_echo_cmd),
                            &backup) == 0 && backup) {
             original_oplus_echo_cmd = reinterpret_cast<OplusEchoCmdCb>(backup);
-            port::info("echo_oplus_hook_installed", 1, 0);
         } else {
             port::info("echo_hook_failed", 0, 0);
         }
@@ -406,7 +362,6 @@ bool install(const port::StackApi& stack) {
         if (port::add_hook(conn_cb_target, reinterpret_cast<void*>(&hook_conn_cb),
                            &conn_backup) == 0 && conn_backup) {
             original_conn_cb = reinterpret_cast<AvdtConnCb>(conn_backup);
-            port::info("echo_conn_installed", 0, 0);
         } else {
             port::info("echo_conn_hook_failed", 0, 0);
         }
@@ -435,24 +390,10 @@ bool echo_installed() { return g_installed.load(std::memory_order_acquire); }
 int echo_symbols_found() { return g_echo_symbols_found; }
 bool echo_cmd_hooked() { return original_oplus_echo_cmd != nullptr; }
 bool echo_conn_hooked() { return original_conn_cb != nullptr; }
-unsigned echo_req_total() { return state.req_total(); }
-unsigned echo_rsp_total() { return state.rsp_total(); }
-bool echo_any_seen() { return state.any_seen(); }
-bool echo_any_got_sdp() { return state.any_got_sdp(); }
 bool echo_any_negotiated() { return state.any_negotiated(); }
-bool echo_any_has_caps() { return state.any_has_caps(); }
-bool echo_any_cap_acked() { return state.any_cap_acked(); }
 bool echo_any_sent_desc() { return state.any_sent_desc(); }
-bool echo_any_sid9() { return state.any_sid9(); }
-bool echo_any_sid9_with_ack() { return state.any_sid9_with_ack(); }
-unsigned echo_active_links() { return state.active_links(); }
-unsigned echo_max_cap_asks() { return state.max_cap_asks(); }
 unsigned echo_audio_cap_sent() { return __atomic_load_n(&g_audio_cap_sent, __ATOMIC_RELAXED); }
-unsigned echo_audio_cap_tries() { return __atomic_load_n(&g_audio_cap_tries, __ATOMIC_RELAXED); }
-unsigned echo_desc_tries() { return __atomic_load_n(&g_desc_tries, __ATOMIC_RELAXED); }
 unsigned echo_desc_sent() { return __atomic_load_n(&g_desc_sent, __ATOMIC_RELAXED); }
-unsigned echo_bd_fixed() { return __atomic_load_n(&g_bd_fixed, __ATOMIC_RELAXED); }
-int echo_caps_hex(char* out, size_t cap) { return state.caps_hex(out, cap); }
 
 }  // namespace echo
 }  // namespace l2hc

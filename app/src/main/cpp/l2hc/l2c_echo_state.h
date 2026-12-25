@@ -51,16 +51,13 @@ public:
     Link* link(const uint8_t bd[6], bool create, uint32_t now_ms, void* lcb = nullptr);
     // 连接回调给出的是真实 RawAddress；echo 帧里从 LCB 偏移猜出来的地址可能不准。
     void note_connected_bd(const uint8_t bd[6]);
-    const uint8_t* resolve_bd(const uint8_t guess[6]) const;
+    const uint8_t* resolve_bd() const;
 
     // 物理断连后只清握手状态，保留 bd/used/last_ms。
     // 否则摘戴间隔 < kIdleMs 时，断连前后的 Echo 帧会共用同一套
     // seen/sent_sdp/negotiated，重连时主动 Echo1 被旧状态挡住。
     void reset_handshake(const uint8_t bd[6]);
 
-    // 是否有任意链路完成了 audio-SDP 交换（codec 选择路径需要的宽松形式；
-    // 那一刻它还没有地址）。
-    bool negotiated_recent() const;
     bool negotiated(const uint8_t bd[6]) const;
 
     // 记住我们发出的一帧，并检测入站帧是否是从 l2cu_process_echo_data
@@ -73,28 +70,11 @@ public:
     // （那一刻还没有地址）。
     void note_negotiated(Link* lk);
 
-    // 汇总所有链路状态（诊断用）。
-    bool any_seen() const;
-    bool any_sent_sdp() const;
-    bool any_got_sdp() const;
+    // 核心握手状态（诊断用）。
     bool any_negotiated() const;
-    bool any_sent_caps() const;
-    bool any_has_caps() const;
-    bool any_cap_acked() const;
     bool any_sent_desc() const;
-    bool any_sid9() const;
-    bool any_sid9_with_ack() const;
-    unsigned active_links() const;
-    unsigned max_cap_asks() const;
-    int caps_hex(char* out, size_t cap) const;
     // 找一条通告了 SID 9 且尚未发设备描述的链路，供跨链路兜底补发。
     Link* find_desc_pending();
-
-    // 已解码帧总数，用于诊断。
-    void note_req() { ++req_total_; }
-    void note_rsp() { ++rsp_total_; }
-    unsigned req_total() const { return req_total_; }
-    unsigned rsp_total() const { return rsp_total_; }
 
 private:
     static bool bd_eq(const uint8_t* a, const uint8_t* b);
@@ -104,8 +84,6 @@ private:
     Link* recent_neg_;
     struct { uint16_t crc; uint16_t len; } own_[kTxRing];
     unsigned own_n_;
-    unsigned req_total_;
-    unsigned rsp_total_;
 };
 
 // 记下对端通告的 SID 列表。返回列表里有没有 SID 9 ——

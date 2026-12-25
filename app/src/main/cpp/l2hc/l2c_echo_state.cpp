@@ -6,7 +6,7 @@
 namespace l2hc {
 namespace echo {
 
-State::State() : has_conn_bd_(false), recent_neg_(nullptr), own_n_(0), req_total_(0), rsp_total_(0) {
+State::State() : has_conn_bd_(false), recent_neg_(nullptr), own_n_(0) {
     memset(links_, 0, sizeof(links_));
     memset(conn_bd_, 0, sizeof(conn_bd_));
     memset(own_, 0, sizeof(own_));
@@ -23,8 +23,8 @@ void State::note_connected_bd(const uint8_t* bd) {
     has_conn_bd_ = true;
 }
 
-const uint8_t* State::resolve_bd(const uint8_t* guess) const {
-    return has_conn_bd_ ? conn_bd_ : guess;
+const uint8_t* State::resolve_bd() const {
+    return has_conn_bd_ ? conn_bd_ : nullptr;
 }
 
 Link* State::link(const uint8_t* bd, bool create, uint32_t now_ms, void* lcb) {
@@ -89,10 +89,6 @@ void State::reset_handshake(const uint8_t* bd) {
     if (recent_neg_ == lk) recent_neg_ = nullptr;
 }
 
-bool State::negotiated_recent() const {
-    return recent_neg_ && recent_neg_->used && recent_neg_->negotiated;
-}
-
 bool State::negotiated(const uint8_t* bd) const {
     for (size_t i = 0; i < kMaxLinks; ++i) {
         const Link& l = links_[i];
@@ -101,68 +97,15 @@ bool State::negotiated(const uint8_t* bd) const {
     return false;
 }
 
-bool State::any_seen() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].seen) return true;
-    return false;
-}
-bool State::any_sent_sdp() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].sent_sdp) return true;
-    return false;
-}
-bool State::any_got_sdp() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].got_sdp) return true;
-    return false;
-}
 bool State::any_negotiated() const {
     for (size_t i = 0; i < kMaxLinks; ++i)
         if (links_[i].used && links_[i].negotiated) return true;
-    return false;
-}
-bool State::any_sent_caps() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].sent_caps) return true;
-    return false;
-}
-bool State::any_has_caps() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].has_caps) return true;
-    return false;
-}
-
-bool State::any_cap_acked() const {
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].cap_acked) return true;
     return false;
 }
 bool State::any_sent_desc() const {
     for (size_t i = 0; i < kMaxLinks; ++i)
         if (links_[i].used && links_[i].sent_desc) return true;
     return false;
-}
-bool State::any_sid9() const {
-    for (size_t i = 0; i < kMaxLinks; ++i) {
-        if (!links_[i].used) continue;
-        for (uint8_t j = 0; j < links_[i].sid_n; ++j)
-            if (links_[i].sids[j] == 9) return true;
-    }
-    return false;
-}
-bool State::any_sid9_with_ack() const {
-    for (size_t i = 0; i < kMaxLinks; ++i) {
-        if (!links_[i].used || !links_[i].cap_acked) continue;
-        for (uint8_t j = 0; j < links_[i].sid_n; ++j)
-            if (links_[i].sids[j] == 9) return true;
-    }
-    return false;
-}
-unsigned State::active_links() const {
-    unsigned n = 0;
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used) ++n;
-    return n;
 }
 Link* State::find_desc_pending() {
     for (size_t i = 0; i < kMaxLinks; ++i) {
@@ -171,28 +114,6 @@ Link* State::find_desc_pending() {
             if (links_[i].sids[j] == 9) return &links_[i];
     }
     return nullptr;
-}
-unsigned State::max_cap_asks() const {
-    unsigned m = 0;
-    for (size_t i = 0; i < kMaxLinks; ++i)
-        if (links_[i].used && links_[i].cap_asks > m) m = links_[i].cap_asks;
-    return m;
-}
-int State::caps_hex(char* out, size_t cap) const {
-    if (!out || cap < 3) return 0;
-    static const char kHex[] = "0123456789abcdef";
-    for (size_t i = 0; i < kMaxLinks; ++i) {
-        if (!links_[i].used || !links_[i].has_caps) continue;
-        int pos = 0;
-        for (size_t b = 0; b < sizeof(links_[i].caps) && static_cast<size_t>(pos + 2) < cap; ++b) {
-            out[pos++] = kHex[(links_[i].caps[b] >> 4) & 0xF];
-            out[pos++] = kHex[links_[i].caps[b] & 0xF];
-        }
-        out[pos] = '\0';
-        return pos;
-    }
-    out[0] = '\0';
-    return 0;
 }
 
 void State::note_tx(const uint8_t* frame, size_t len) {

@@ -117,17 +117,12 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, j
 
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char caps_hex[40] = {0};
-    l2hc::echo::echo_caps_hex(caps_hex, sizeof(caps_hex));
-    char buf[2304];
+    char buf[1024];
     snprintf(buf, sizeof(buf),
              "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
-             "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u "
-             "vcap=%u vidx=%u vval=%u "
-             "sdp=%d/3 rdy=%d done=%d try=%u h=%u cls=%d atr=%d "
-             "esym=%d cmd=%d conn=%d ereq=%u ersp=%u seen=%d gsdp=%d neg=%d caps=%d "
-             "ack=%d sdesc=%d sid9=%d asks=%u asent=%u chex=%s "
-             "lnk=%u both=%d dtry=%u dsent=%u atry=%u bfix=%u",
+             "init=%u/%d cons=%u ours=%u en=%d rein=%u vcap=%u "
+             "sdp=%d/3 done=%d cls=%d atr=%d "
+             "esym=%d cmd=%d conn=%d neg=%d sdesc=%d dsent=%u asent=%u",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -139,45 +134,21 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              port::image_path()[0] ? port::image_path() : "-",
              port::init_calls(),
              port::init_last_result(),
-             port::l2hc_supports_true(),
-             port::l2hc_supports_calls(),
-             port::l2hc_sys_supports_true(),
-             port::l2hc_sys_supports_calls(),
              port::l2hc_constructs(),
              port::l2hc_construct_ours(),
-             port::l2hc_construct_system(),
              port::l2hc_enabled(),
              port::reinit_calls(),
              port::vendor_init_calls(),
-             port::vendor_index_calls(),
-             port::vendor_valid_calls(),
              l2hc::echo::sdp_symbols_found(),
-             l2hc::echo::sdp_is_ready() ? 1 : 0,
              l2hc::echo::sdp_is_done() ? 1 : 0,
-             l2hc::echo::sdp_trigger_attempts(),
-             l2hc::echo::sdp_last_handle(),
              l2hc::echo::sdp_class_ok(),
              l2hc::echo::sdp_attrs_ok(),
              l2hc::echo::echo_symbols_found(),
              l2hc::echo::echo_cmd_hooked() ? 1 : 0,
              l2hc::echo::echo_conn_hooked() ? 1 : 0,
-             l2hc::echo::echo_req_total(),
-             l2hc::echo::echo_rsp_total(),
-             l2hc::echo::echo_any_seen() ? 1 : 0,
-             l2hc::echo::echo_any_got_sdp() ? 1 : 0,
              l2hc::echo::echo_any_negotiated() ? 1 : 0,
-             l2hc::echo::echo_any_has_caps() ? 1 : 0,
-             l2hc::echo::echo_any_cap_acked() ? 1 : 0,
              l2hc::echo::echo_any_sent_desc() ? 1 : 0,
-             l2hc::echo::echo_any_sid9() ? 1 : 0,
-             l2hc::echo::echo_max_cap_asks(),
-             l2hc::echo::echo_audio_cap_sent(),
-             caps_hex,
-             l2hc::echo::echo_active_links(),
-             l2hc::echo::echo_any_sid9_with_ack() ? 1 : 0,
-             l2hc::echo::echo_desc_tries(),
              l2hc::echo::echo_desc_sent(),
-             l2hc::echo::echo_audio_cap_tries(),
-             l2hc::echo::echo_bd_fixed());
+             l2hc::echo::echo_audio_cap_sent());
     return env->NewStringUTF(buf);
 }
