@@ -43,6 +43,10 @@ unsigned g_init_calls;
 int g_init_last_result = -1;
 unsigned g_l2hc_supports_calls;
 unsigned g_l2hc_supports_true;
+unsigned g_l2hc_sys_supports_calls;
+unsigned g_l2hc_sys_supports_true;
+unsigned g_l2hc_construct_ours;
+unsigned g_l2hc_construct_system;
 unsigned g_l2hc_constructs;
 int g_l2hc_enabled = -1;
 unsigned g_reinit_calls;
@@ -769,10 +773,27 @@ void note_l2hc_supports(bool supported) {
     if (supported) __atomic_fetch_add(&g_l2hc_supports_true, 1U, __ATOMIC_RELAXED);
 }
 
+void note_l2hc_system_supports(bool supported) {
+    __atomic_fetch_add(&g_l2hc_sys_supports_calls, 1U, __ATOMIC_RELAXED);
+    if (supported) __atomic_fetch_add(&g_l2hc_sys_supports_true, 1U, __ATOMIC_RELAXED);
+}
+
+void note_l2hc_construct(bool ours) {
+    if (ours) {
+        __atomic_fetch_add(&g_l2hc_construct_ours, 1U, __ATOMIC_RELAXED);
+    } else {
+        __atomic_fetch_add(&g_l2hc_construct_system, 1U, __ATOMIC_RELAXED);
+    }
+}
+
 unsigned init_calls() { return __atomic_load_n(&g_init_calls, __ATOMIC_RELAXED); }
 int init_last_result() { return __atomic_load_n(&g_init_last_result, __ATOMIC_RELAXED); }
 unsigned l2hc_supports_calls() { return __atomic_load_n(&g_l2hc_supports_calls, __ATOMIC_RELAXED); }
 unsigned l2hc_supports_true() { return __atomic_load_n(&g_l2hc_supports_true, __ATOMIC_RELAXED); }
+unsigned l2hc_sys_supports_calls() { return __atomic_load_n(&g_l2hc_sys_supports_calls, __ATOMIC_RELAXED); }
+unsigned l2hc_sys_supports_true() { return __atomic_load_n(&g_l2hc_sys_supports_true, __ATOMIC_RELAXED); }
+unsigned l2hc_construct_ours() { return __atomic_load_n(&g_l2hc_construct_ours, __ATOMIC_RELAXED); }
+unsigned l2hc_construct_system() { return __atomic_load_n(&g_l2hc_construct_system, __ATOMIC_RELAXED); }
 unsigned l2hc_constructs() { return __atomic_load_n(&g_l2hc_constructs, __ATOMIC_RELAXED); }
 int l2hc_enabled() { return __atomic_load_n(&g_l2hc_enabled, __ATOMIC_RELAXED); }
 unsigned reinit_calls() { return __atomic_load_n(&g_reinit_calls, __ATOMIC_RELAXED); }

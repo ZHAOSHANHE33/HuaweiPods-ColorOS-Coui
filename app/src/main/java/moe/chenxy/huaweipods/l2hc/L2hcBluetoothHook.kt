@@ -511,7 +511,9 @@ object L2hcBluetoothHook : HookContext() {
                 Log.i(
                     TAG,
                     "select skipped reason=$reason addr=${device.address}: L2HC not selectable " +
-                        "selectable=${selectable.map { it.codecType }} native=${L2hcNative.stats()}",
+                        "selectable=${selectable.map { it.codecType }} " +
+                        "local=${status.codecsLocalCapabilities.map { it.codecType }} " +
+                        "native=${L2hcNative.stats()}",
                 )
                 return
             }

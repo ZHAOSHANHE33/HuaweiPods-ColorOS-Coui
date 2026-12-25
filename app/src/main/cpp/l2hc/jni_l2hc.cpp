@@ -116,10 +116,10 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeReinitCodecs(JNIEnv*, jclass, j
 
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[768];
+    char buf[1024];
     snprintf(buf, sizeof(buf),
              "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s "
-             "init=%u/%d sup=%u/%u cons=%u en=%d rein=%u",
+             "init=%u/%d sup=%u/%u sysup=%u/%u cons=%u ours=%u sys=%u en=%d rein=%u",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
@@ -133,7 +133,11 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
              port::init_last_result(),
              port::l2hc_supports_true(),
              port::l2hc_supports_calls(),
+             port::l2hc_sys_supports_true(),
+             port::l2hc_sys_supports_calls(),
              port::l2hc_constructs(),
+             port::l2hc_construct_ours(),
+             port::l2hc_construct_system(),
              port::l2hc_enabled(),
              port::reinit_calls());
     return env->NewStringUTF(buf);
