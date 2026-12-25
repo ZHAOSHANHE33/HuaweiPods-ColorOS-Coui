@@ -99,7 +99,40 @@ object L2hcBluetoothHook : HookContext() {
 
         hookA2dpService()
         waitAndRegisterReceiver(attempts = 0)
+        logBluetoothLibraries()
+        retryNativeInstall(attempt = 0)
         Log.i(TAG, "L2hcBluetoothHook installed (${L2hcNative.stats()})")
+    }
+
+    private fun retryNativeInstall(attempt: Int) {
+        if (!acceptingCallbacks.get()) return
+        if (L2hcNative.isInstalled()) {
+            Log.i(TAG, "native stack installed attempt=$attempt stats=${L2hcNative.stats()}")
+            return
+        }
+        if (attempt >= 40) {
+            Log.w(TAG, "native stack NOT installed after retries stats=${L2hcNative.stats()}")
+            return
+        }
+        if (attempt == 0 || attempt % 5 == 0) {
+            Log.i(TAG, "native install retry=$attempt stats=${L2hcNative.stats()}")
+        }
+        L2hcNative.tryInstall()
+        mainHandler.postDelayed({ retryNativeInstall(attempt + 1) }, 250L)
+    }
+
+    private fun logBluetoothLibraries() {
+        runCatching {
+            val libs = java.io.File("/proc/self/maps").readLines()
+                .mapNotNull { line ->
+                    val path = line.substringAfterLast(' ', "")
+                    path.takeIf { it.contains("bluetooth", ignoreCase = true) && it.endsWith(".so") }
+                }
+                .distinct()
+            Log.i(TAG, "bluetooth libs loaded: $libs")
+        }.onFailure {
+            Log.w(TAG, "read /proc/self/maps failed", it)
+        }
     }
 
     override fun onClose() {
@@ -315,6 +348,10 @@ object L2hcBluetoothHook : HookContext() {
             return
         }
         if (state != BluetoothProfile.STATE_CONNECTED) return
+        if (!L2hcNative.isInstalled()) {
+            Log.w(TAG, "native stack not installed at connect; retrying (${L2hcNative.stats()})")
+            L2hcNative.tryInstall()
+        }
         listOf(500L, 1500L, 3500L, 6000L, 9000L).forEach { delay ->
             mainHandler.postDelayed({
                 if (acceptingCallbacks.get()) {
@@ -453,7 +490,7 @@ object L2hcBluetoothHook : HookContext() {
                 Log.i(
                     TAG,
                     "select skipped reason=$reason addr=${device.address}: L2HC not selectable " +
-                        "selectable=${selectable.map { it.codecType }}",
+                        "selectable=${selectable.map { it.codecType }} native=${L2hcNative.stats()}",
                 )
                 return
             }

@@ -21,6 +21,10 @@ void try_install();
 bool is_stack_installed();
 int resolved_symbol_count();
 bool is_encoder_bound();
+bool install_attempted();
+unsigned missing_symbol_mask();
+bool hook_api_ready();
+const char* image_path();
 
 using HookFn = int (*)(void*, void*, void**);
 using UnhookFn = int (*)(void*);

@@ -24,8 +24,9 @@
 > This repository is a third-party **COUI fork** of [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS), which is based on [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods).
 > All ColorOS integration, Huawei earphone protocols, L2HC injection and model support come from the original authors. **This fork only changes UI and interaction layers.** Huge thanks to Nshpiter and ByteJuno, and to every referenced open-source project (see "Credits").
 
-## What this fork changes (1.9.9-coui)
+## What this fork changes (1.9.10-coui)
 
+- **L2HC native stack injection fix (`installed=0 syms=0`)**: logs showed the native layer never registered L2HC into the Bluetooth A2DP stack, so `selectable` only contained `[AAC, SBC]` and auto-select always skipped. Fixed by installing immediately inside `native_init` once the LSPosed native hook API is available (instead of waiting for `nativeSetEnabled`, which can miss the `A2dpCodecs::init` window), removing the `is_module_enabled()` gate from `install()`, retrying installation from Java every 250 ms for up to 10 s after `onHook` plus one fallback at connect time, and relaxing the process-name check to a prefix match. Added `hook / tried / missing / path` diagnostic fields to `stats` and log the actual `*bluetooth*.so` paths loaded in the Bluetooth process to pinpoint vendor symbol differences.
 - **L2HC auto-select no longer gets locked out by codec-page display refreshes**: previously any external `setCodecConfigPreference` was treated as a manual codec switch and suppressed auto-L2HC for that device — even merely opening Developer Options (the system re-writes the active AAC codec). Now suppression only applies when the connection was already on L2HC before being switched away; added diagnostic logs for every auto-select skip branch, widened the post-connect retry points to 0.5 / 1.5 / 3.5 / 6 / 9 s, and hooked the real `handleConnectionStateChanged` A2DP callback that ColorOS 17 dispatches (the native entry point is not reliably invoked) so auto-select is always triggered.
 - **Synced upstream 1.9.5-rc2**: merges every change from the upstream pre-release — ColorOS official popup with official earphone animation (`com.heytap.accessory`, requires the Quick Device Connect scope), official animation fetching for all models (no longer gated on the bottom-popup toggle; adds FreeClip / FreeBuds Pro 4 / 4E / 5i / 6 / Pro 5 / Eyewear 2 mappings), seamless 7 s animation loop and sharpness improvements (highp EGL, CAS sharpening), full support for the original HUAWEI FreeBuds Pro, and Control Center volume detail state-sync fixes (incl. PR #26); also includes 1.9.4.3-rc1's zero-intrusion L2HC toggle and Android 17 Bluetooth `dlopen` deadlock fix.
 - **Fluid Cloud re-popup fix**: periodic background battery refresh (~15 s) re-sends the connected state; only a changed address or a missing connected device is treated as a new session now, and in-window battery updates refresh content without extending the deadline.
@@ -39,9 +40,9 @@
 
 ## Version & release conventions
 
-- Current version: `1.9.9-coui` (versionCode `43`, based on upstream `1.9.5-rc2` / versionCode `41`), application ID stays `io.github.artifical0.huaweipods.coloros`.
+- Current version: `1.9.10-coui` (versionCode `44`, based on upstream `1.9.5-rc2` / versionCode `41`), application ID stays `io.github.artifical0.huaweipods.coloros`.
 - This fork is signed with the **debug keystore** (`app/debug.keystore`), which differs from the official / upstream signature: uninstall any other-signed HuaweiPods ColorOS first; later builds of this fork can be installed over each other.
-- **Release tags must use `<versionCode>-<versionName>`** (e.g. `43-1.9.9-coui`), otherwise in-app update check / changelog cannot parse them (`GitHubReleaseChecker.parseTag`). Any `.apk` asset name works; `HuaweiPods-ColorOS-COUI-edge.apk` is recommended.
+- **Release tags must use `<versionCode>-<versionName>`** (e.g. `44-1.9.10-coui`), otherwise in-app update check / changelog cannot parse them (`GitHubReleaseChecker.parseTag`). Any `.apk` asset name works; `HuaweiPods-ColorOS-COUI-edge.apk` is recommended.
 - APKs for this fork are built in the cloud with GitHub Actions (see "Build").
 
 ## Features (inherited from upstream)

@@ -81,6 +81,11 @@ internal object L2hcNative {
         return runCatching { nativeIsInstalled() }.getOrDefault(false)
     }
 
+    fun tryInstall() {
+        if (!loaded) return
+        runCatching { nativeTryInstall() }
+    }
+
     fun stats(): String {
         if (!loaded) return "not_loaded"
         return runCatching { nativeGetStats().orEmpty() }.getOrDefault("error")
@@ -98,5 +103,6 @@ internal object L2hcNative {
     @JvmStatic private external fun nativeActiveBitrateKbps(): Int
     @JvmStatic private external fun nativeMsSinceLastFrame(): Int
     @JvmStatic private external fun nativeIsInstalled(): Boolean
+    @JvmStatic private external fun nativeTryInstall()
     @JvmStatic private external fun nativeGetStats(): String?
 }

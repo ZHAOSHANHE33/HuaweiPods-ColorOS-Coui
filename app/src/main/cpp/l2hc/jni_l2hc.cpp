@@ -97,14 +97,24 @@ Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeIsInstalled(JNIEnv*, jclass) {
     return port::is_stack_installed() ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" __attribute__((visibility("default"), used)) JNIEXPORT void JNICALL
+Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeTryInstall(JNIEnv*, jclass) {
+    port::try_install();
+}
+
 extern "C" __attribute__((visibility("default"), used)) JNIEXPORT jstring JNICALL
 Java_moe_chenxy_huaweipods_l2hc_L2hcNative_nativeGetStats(JNIEnv* env, jclass) {
-    char buf[160];
-    snprintf(buf, sizeof(buf), "installed=%d syms=%d bound=%d echo=%d bitrate=%u",
+    char buf[640];
+    snprintf(buf, sizeof(buf),
+             "installed=%d syms=%d bound=%d echo=%d bitrate=%u hook=%d tried=%d missing=0x%x path=%s",
              port::is_stack_installed() ? 1 : 0,
              port::resolved_symbol_count(),
              port::is_encoder_bound() ? 1 : 0,
              l2hc::echo::is_enabled() ? 1 : 0,
-             l2hc::active_bitrate_kbps());
+             l2hc::active_bitrate_kbps(),
+             port::hook_api_ready() ? 1 : 0,
+             port::install_attempted() ? 1 : 0,
+             port::missing_symbol_mask(),
+             port::image_path()[0] ? port::image_path() : "-");
     return env->NewStringUTF(buf);
 }

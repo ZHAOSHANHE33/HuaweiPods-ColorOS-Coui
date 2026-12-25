@@ -35,6 +35,8 @@ uintptr_t g_image_base;
 int g_resolved_count;
 bool g_stack_installed;
 bool g_encoder_bound;
+bool g_install_attempted;
+unsigned g_missing_mask;
 bool g_module_enabled = false;
 pthread_mutex_t g_install_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -312,7 +314,7 @@ bool target_process() {
     if (fd < 0) return false;
     ssize_t count = read(fd, cmdline, sizeof(cmdline) - 1);
     close(fd);
-    return count > 0 && strcmp(cmdline, "com.android.bluetooth") == 0;
+    return count > 0 && strncmp(cmdline, "com.android.bluetooth", 21) == 0;
 }
 
 void install_session_trio(const char* image_path, uintptr_t base,
@@ -573,11 +575,15 @@ void install() {
     pthread_mutex_lock(&g_install_mutex);
     ScopedUnlock unlock{&g_install_mutex};
     static bool attempted;
-    if (attempted || !hook || !unhook || !is_module_enabled()) return;
+    // Install as soon as the LSPosed native hook API and the Bluetooth JNI image are both
+    // available; route_* hooks check is_module_enabled() at call time, so installing before
+    // nativeSetEnabled() is safe and avoids missing the A2dpCodecs::init() window.
+    if (attempted || !hook || !unhook) return;
     Image image{};
     dl_iterate_phdr(find_image, &image);
     if (!image.found || image.path[0] == '\0') return;
     attempted = true;
+    g_install_attempted = true;
     memcpy(g_image_path, image.path, sizeof(g_image_path));
     g_image_base = image.base;
 
@@ -633,7 +639,10 @@ void install() {
     size_t resolved = resolve_symbols(image.path, image.base, queries, kQueries);
     g_resolved_count = static_cast<int>(resolved);
     for (size_t i = 0; i < kQueries; ++i)
-        if (!*queries[i].address) info("symbol_missing", static_cast<int>(i), 0);
+        if (!*queries[i].address) {
+            g_missing_mask |= (1u << i);
+            info("symbol_missing", static_cast<int>(i), 0);
+        }
     if (resolved != kQueries) return;
     if (bind_codecs({reinterpret_cast<Allocate>(allocate_target), g_image_path, image.base}) == 0) {
         info("no_codecs", 0, 0);
@@ -727,6 +736,10 @@ void try_install() { install(); }
 bool is_stack_installed() { return __atomic_load_n(&g_stack_installed, __ATOMIC_RELAXED); }
 int resolved_symbol_count() { return __atomic_load_n(&g_resolved_count, __ATOMIC_RELAXED); }
 bool is_encoder_bound() { return __atomic_load_n(&g_encoder_bound, __ATOMIC_RELAXED); }
+bool install_attempted() { return __atomic_load_n(&g_install_attempted, __ATOMIC_RELAXED); }
+unsigned missing_symbol_mask() { return __atomic_load_n(&g_missing_mask, __ATOMIC_RELAXED); }
+bool hook_api_ready() { return hook != nullptr && unhook != nullptr; }
+const char* image_path() { return g_image_path; }
 
 }  // namespace port
 
@@ -741,5 +754,9 @@ NativeOnModuleLoaded native_init(const NativeAPIEntries* api) {
     if (!port::target_process() || !api) return nullptr;
     port::hook = api->hook_func;
     port::unhook = api->unhook_func;
+    // The Bluetooth JNI image may already be loaded by the time the module library is
+    // dlopen'ed (System.loadLibrary happens from Java onHook), so try installing right away
+    // instead of waiting for a later library_loaded() callback that may never arrive.
+    port::install();
     return port::library_loaded;
 }

@@ -25,8 +25,9 @@
 > 本仓库是 [ByteJuno/HuaweiPods-ColorOS](https://github.com/ByteJuno/HuaweiPods-ColorOS) 的第三方 **COUI 改造分支**，其上游为 [Nshpiter/HuaweiPods](https://github.com/Nshpiter/HuaweiPods)。
 > 全部 ColorOS 适配、华为耳机协议、L2HC 注入与机型支持都来自两位原作者，**本分支只做界面与交互层的改造**。感谢 Nshpiter 与 ByteJuno 的开源工作，也感谢所有被参考的开源项目（详见文末「致谢」）。
 
-## 本版改造内容（1.9.9-coui）
+## 本版改造内容（1.9.10-coui）
 
+- **修复 L2HC 原生栈注入未生效（`installed=0 syms=0`）**：日志显示 native 层从未把 L2HC 注册进蓝牙 A2DP 栈，导致 `selectable` 只有 `[AAC, SBC]`、自动选码永远跳过。修复：`native_init` 拿到 LSPosed native hook API 后立即尝试安装（不等 `nativeSetEnabled`，避免错过 `A2dpCodecs::init`）；`install()` 不再被 `is_module_enabled()` 挡在 native_init 时机；Java 侧在 `onHook` 后按 250ms 间隔重试安装（最多 10 秒），连接时再兜底一次；进程名判定放宽为前缀匹配。同时在 `stats` 中增加 `hook / tried / missing / path` 诊断字段，并在日志里输出蓝牙进程实际加载的 `*bluetooth*.so` 路径，便于定位 MTK 平台符号差异。
 - **修复 L2HC 自动选码被误判为「手动切码」而锁死**：此前任何外部 `setCodecConfigPreference` 都会被记为手动切码并屏蔽该耳机的自动选 L2HC——在开发者选项里只是查看编码（系统回写当前 AAC）也会触发。现在只有在**当前已是 L2HC** 时被外部切走才视为手动切码；同时为自动选码的各跳过分支（suppressed / 无可选 L2HC / 拿不到 codec 状态 / 节流）补充诊断日志，把连接后的重试点扩展到 0.5 / 1.5 / 3.5 / 6 / 9 秒；连接事件改挂 ColorOS / Android 实际派发的 `handleConnectionStateChanged` 回调（原 `onConnectionStateChangedFromNative` 在 ColorOS 17 上不保证被调用），确保自动选码一定被触发。
 - **同步上游 1.9.5-rc2**：合并上游测试版全部改动——ColorOS 官方弹窗接入官方耳机动画（`com.heytap.accessory`，需勾选「快速设备连接」作用域）、全机型官方动画拉取适配（解除必须开启「开盖底部弹窗」的限制，补齐 FreeClip / FreeBuds Pro 4 / 4E / 5i / 6 / Pro 5 / Eyewear 2 等映射）、弹窗动画循环衔接与清晰度优化（7 秒循环、EGL 高精度、CAS 锐化）、初代 HUAWEI FreeBuds Pro 完整支持、控制中心音量二级页状态同步修复（含 PR #26）；同时包含 1.9.4.3-rc1 的 L2HC 开关 0 侵入与 Android 17 蓝牙 `dlopen` 死锁修复。
 - **修复流体云重复弹出**：连接状态广播在后台电量刷新（约 15 秒）时会重复发送，此前会把已收起的提示窗口重新打开；现在只有地址变化 / 无已连接设备才视为新会话，窗口内电量刷新只更新内容不顺延。
@@ -40,9 +41,9 @@
 
 ## 版本与发布约定
 
-- 当前版本：`1.9.9-coui`（versionCode `43`，基于上游 `1.9.5-rc2` / versionCode `41`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
+- 当前版本：`1.9.10-coui`（versionCode `44`，基于上游 `1.9.5-rc2` / versionCode `41`），应用 ID 沿用 `io.github.artifical0.huaweipods.coloros`。
 - 本分支使用 **debug keystore 签名**（`app/debug.keystore`），与官方版 / 上游签名不同：若手机上已安装其他签名的 HuaweiPods ColorOS，请**先卸载再安装本版**；之后本分支内可直接覆盖升级。
-- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `43-1.9.9-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
+- **Release tag 必须写成 `<versionCode>-<versionName>`**（例如 `44-1.9.10-coui`），否则应用内「检查更新 / 更新记录」无法识别（`GitHubReleaseChecker.parseTag` 约定）。APK 附件名以 `.apk` 结尾即可，推荐 `HuaweiPods-ColorOS-COUI-edge.apk`。
 - 本分支的 APK 由 GitHub Actions 云端构建（见「构建」）。
 
 ## 主要功能（继承自上游）
